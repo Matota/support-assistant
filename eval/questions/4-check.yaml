@@ -1,0 +1,45 @@
+# Twenty questions written after the final method was chosen, and run once.
+# Nothing was changed afterwards, so this is the fairest number of all.
+- question: how do I put my own company emoji in
+  answers: [help-center/custom-emoji]
+- question: I want to see what a message said before somebody changed it
+  answers: [help-center/view-a-messages-edit-history]
+- question: can I print a conversation for a meeting
+  answers: [help-center/printing-messages]
+- question: my name is spelled wrong in the app
+  answers: [help-center/change-your-name, help-center/change-a-users-name, help-center/edit-your-profile]
+- question: everything is in German, I need English
+  answers: [help-center/change-your-language]
+- question: which browser versions still work
+  answers: [help-center/supported-browsers]
+- question: is it possible to call each other with video
+  answers: [help-center/start-a-call, help-center/configure-call-provider]
+- question: we want to run it on our own servers instead of the cloud
+  answers: [help-center/cloud-to-self-hosting, help-center/zulip-cloud-or-self-hosting]
+- question: who are the admins here
+  answers: [help-center/find-administrators]
+- question: SCIM with Okta doesn't create the users
+  answers: [help-center/scim]
+- question: how do I vote on where to have lunch
+  answers: [help-center/create-a-poll]
+- question: the messages with hidden text that you click to open
+  answers: [help-center/spoilers]
+- question: put the most important channel at the top of my list
+  answers: [help-center/pin-a-channel]
+- question: "KaTeX formula is not displayed"
+  answers: [help-center/latex]
+- question: outlook inbox full of summaries I never read
+  answers: [help-center/digest-emails, help-center/email-notifications]
+- question: how many hours until we must reply to a ticket about late messages
+  answers: [notes/ticket-priorities]
+- question: the app went round and round after the Microsoft login
+  answers: [tickets/4170]
+- question: customer in Pune wants a better deal
+  groups: [billing]
+  answers: [tickets/4192, notes/enterprise-discounts]
+- question: we left four months into the yearly plan, what do we get
+  groups: [billing]
+  answers: [tickets/4163, notes/refund-policy]
+- question: login from a country where we have no staff
+  groups: [security]
+  answers: [tickets/4138, notes/account-takeover]

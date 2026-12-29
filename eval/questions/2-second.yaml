@@ -1,0 +1,46 @@
+# Twenty more questions, written after seeing the results of 1-first.yaml and
+# before the changes that followed. They were used to choose the final method.
+- question: is there a dark mode? my eyes hurt at night
+  answers: [help-center/dark-theme]
+- question: I forgot my password and can't get in
+  answers: [help-center/change-your-password, help-center/logging-in]
+- question: how do I make a bot that posts our build results
+  answers: [help-center/add-a-bot-or-integration, help-center/integrations-overview, help-center/generate-integration-url]
+- question: remind me about this message on Friday
+  answers: [help-center/schedule-a-reminder]
+- question: we picked a bad name for a channel, can it be changed
+  answers: [help-center/rename-a-channel]
+- question: letters are too small on my screen
+  answers: [help-center/font-size]
+- question: I don't want to be disturbed during lunch
+  answers: [help-center/do-not-disturb]
+- question: only managers should be able to write in the announcements channel
+  answers: [help-center/channel-posting-policy]
+- question: a person keeps writing rude things to me, I don't want to see it
+  answers: [help-center/mute-a-user, help-center/report-a-message]
+- question: how do we mark a discussion as finished
+  answers: [help-center/resolve-a-topic]
+- question: create accounts automatically from our company directory
+  answers: [help-center/scim]
+- question: our office only lets traffic out through a proxy server
+  answers: [help-center/connect-through-a-proxy]
+- question: can I write a table or a formula in a message
+  answers: [help-center/tables, help-center/latex, help-center/format-your-message-using-markdown]
+- question: company name changed, we need a different web address for the chat
+  answers: [help-center/change-organization-url]
+- question: our bot is sending everything double
+  answers: [tickets/4144]
+- question: what should I write down before I hand a ticket to second line
+  answers: [notes/escalation]
+- question: customer hasn't paid for a month, do we block them
+  groups: [billing]
+  answers: [notes/late-payment]
+- question: tax number is not on the bill
+  groups: [billing]
+  answers: [tickets/4126]
+- question: why did single sign-on break last autumn
+  groups: [security]
+  answers: [notes/saml-outage-october]
+- question: someone pasted a secret where everybody can read it
+  groups: [security]
+  answers: [tickets/4175]

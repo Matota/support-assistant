@@ -1,0 +1,49 @@
+# Twenty questions the way a customer or an agent would write them, with the
+# documents that answer them. Any of the listed documents counts as right.
+#
+# They were written before the first search was run. Only a missing pair of quotes
+# was added since, because "#1234" had been read as a comment.
+- question: my phone doesn't buzz when someone writes to me, only when I open the app
+  answers: [tickets/4107, help-center/mobile-notifications]
+- question: how can I stop getting pinged by one busy conversation without leaving the whole channel?
+  answers: [help-center/mute-a-topic]
+- question: we want people to log in with Okta
+  answers: [help-center/saml-authentication]
+- question: a guy left the company, how do I make sure he can't get in any more
+  answers: [help-center/deactivate-or-reactivate-a-user]
+- question: can we automatically get rid of messages older than a year?
+  answers: [help-center/message-retention-policy]
+- question: I wrote something wrong, can I fix it after sending?
+  answers: [help-center/edit-a-message]
+- question: how do I send a message tomorrow morning at 9
+  answers: [help-center/schedule-a-message]
+- question: moving over from Slack, will our history come along?
+  answers: [help-center/import-from-slack, help-center/moving-from-slack]
+- question: can outsiders like contractors see only one channel
+  answers: [help-center/guest-users]
+- question: "turn #1234 in chat into a link to our bug tracker"
+  answers: [help-center/add-a-custom-linkifier]
+- question: who has actually read my announcement?
+  answers: [help-center/read-receipts]
+- question: we need a copy of all our data for the auditors
+  answers: [help-center/export-your-organization]
+- question: desktop app complains about our internal CA
+  answers: [tickets/4197, help-center/custom-certificates]
+- question: colleagues in other countries keep showing up at the wrong time for calls
+  answers: [tickets/4203, help-center/global-times]
+- question: new people can't see anything that was said before they joined
+  answers: [tickets/4133, help-center/channel-permissions, help-center/change-the-privacy-of-a-channel]
+- question: how fast do we have to answer when nobody can log in?
+  answers: [notes/ticket-priorities]
+- question: customer asks for his money back, he paid three weeks ago
+  groups: [billing]
+  answers: [notes/refund-policy, tickets/4163]
+- question: how much can I take off the price for 700 seats
+  groups: [billing]
+  answers: [notes/enterprise-discounts, tickets/4192]
+- question: I think a hacker is using our admin's login right now
+  groups: [security]
+  answers: [notes/account-takeover, tickets/4138]
+- question: researcher emailed us about a hole in the product, what do I reply
+  groups: [security]
+  answers: [notes/vulnerability-reports]
