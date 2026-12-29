@@ -1,0 +1,23 @@
+# Ten questions that hold an exact setting, command or product word, as people
+# paste them into a ticket. They were used to choose the final method.
+- question: "what does ARCHIVED_DATA_VACUUMING_DELAY_DAYS do"
+  answers: [help-center/message-retention-policy, help-center/delete-a-message]
+- question: "?aadOptscim062020"
+  answers: [help-center/scim]
+- question: "--combine-teams-into-one-org"
+  answers: [help-center/import-from-mattermost]
+- question: "-is:muted"
+  answers: [help-center/mute-a-topic, help-center/mute-a-channel, help-center/search-for-messages]
+- question: "/todo"
+  answers: [help-center/collaborative-to-do-lists]
+- question: "BotStorage"
+  answers: [help-center/writing-bots, help-center/interactive-bots-api]
+- question: "/etc/supervisor/conf.d"
+  answers: [help-center/deploying-bots]
+- question: "zulip-api-py3-venv"
+  answers: [help-center/running-bots, help-center/writing-bots, help-center/deploying-bots]
+- question: "error in F(?P<id>[0-9]+)"
+  answers: [help-center/add-a-custom-linkifier]
+- question: "GSTIN"
+  groups: [billing]
+  answers: [tickets/4126]

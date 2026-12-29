@@ -1,0 +1,43 @@
+# Everything on one machine, to try it out. The sign-in is a stand-in.
+x-app: &app
+  build: .
+  image: support-assistant
+  environment: &settings
+    DATABASE_URL: postgresql://app:local@postgres:5432/app
+    OIDC_ISSUER: https://identity.example.com
+    OIDC_AUDIENCE: support-assistant
+    OIDC_KEYS_URL: http://identity:9000/keys
+
+services:
+  postgres:
+    image: pgvector/pgvector:1.0.0-pg18
+    environment: { POSTGRES_USER: app, POSTGRES_PASSWORD: local }
+    ports: ["127.0.0.1:5434:5432"]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "app", "-h", "127.0.0.1"]
+      interval: 2s
+      retries: 30
+
+  identity:
+    <<: *app
+    entrypoint: ["python", "/dev-tools/identity.py"]
+    command: []
+    volumes: ["./dev:/dev-tools:ro"]
+    ports: ["127.0.0.1:9000:9000"]
+
+  load:
+    <<: *app
+    entrypoint: ["sh", "-ec"]
+    command:
+      - |
+        assistant migrate
+        assistant ingest help-center /sample/help-center
+        assistant ingest notes /sample/internal/notes
+        assistant ingest tickets /sample/internal/tickets
+    volumes: ["./sample:/sample:ro"]
+    depends_on: { postgres: { condition: service_healthy } }
+
+  app:
+    <<: *app
+    ports: ["127.0.0.1:8000:8000"]
+    depends_on: { load: { condition: service_completed_successfully } }
