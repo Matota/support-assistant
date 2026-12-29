@@ -1,0 +1,39 @@
+---
+title: Verify your message was successfully sent
+---
+
+import CircleXIcon from "~icons/zulip-icon/circle-x";
+import RefreshCwIcon from "~icons/zulip-icon/refresh-cw";
+
+When you send a message, it first goes to a Zulip server, and then the Zulip
+server sends it out to all the recipients.
+
+Sometimes there can be delays if your device is on a poor network
+connection. Zulip lets you know when your message successfully reaches the
+server.
+
+## Verify that a message reached the Zulip server
+
+Look for a **timestamp** (like `4:53`) on the right side of the message. If
+you see a timestamp, the message successfully reached the server.
+
+You can see what a message without a timestamp looks like by disconnecting
+your computer from the internet, and sending a message.
+
+## When to resend
+
+By default, Zulip will try to resend the message when it is re-connected to
+the internet.
+
+If Zulip gives up or the Zulip server returns an error, it will display two
+buttons, <RefreshCwIcon /> <CircleXIcon />, on the right side of the message.
+If you don't see these buttons, there is no need to resend.
+
+If you see these buttons, you can:
+
+* Click the **retry** (<RefreshCwIcon />) button to attempt to resend the
+  message.
+* Click the **dismiss failed message** (<CircleXIcon />) button to remove
+  the failed message from the message feed and save it as a
+  [draft](/help/view-and-edit-your-message-drafts).
+* Reload the page to dismiss all failed messages.
