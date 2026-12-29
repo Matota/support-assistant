@@ -1,0 +1,12 @@
+# Ten questions without an answer, used to choose when to show nothing.
+# The ones in eval/suite/unanswerable.yaml were not used for that.
+- question: what is the capital of Australia
+- question: how long do I boil an egg
+- question: book me a table for two tonight
+- question: my printer has a paper jam
+- question: what is the price of gold today
+- question: can the chat order lunch for the team
+- question: does it work with a fax machine
+- question: how do I get a parking space at the office
+- question: is there a version for Windows Phone
+- question: when is the next company party

@@ -34,6 +34,8 @@ class PassageOut(BaseModel):
 
 
 class Answer(BaseModel):
+    # False: probably no document answers the question, and these are only the nearest.
+    confident: bool
     passages: list[PassageOut]
 
 
@@ -104,6 +106,6 @@ def create_app(settings: Settings, sign_in_settings: SignInSettings) -> FastAPI:
     def run_search(question: Question, who: Annotated[Person, Depends(person)]) -> Answer:
         with pool.connection() as connection:
             found = search(connection, embedder, question.question, who.groups, question.limit)
-        return Answer(passages=[PassageOut(**vars(passage)) for passage in found])
+        return Answer(confident=found.confident, passages=[PassageOut(**vars(passage)) for passage in found.passages])
 
     return app

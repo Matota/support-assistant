@@ -1,0 +1,23 @@
+# Ten questions that no document answers, or none that this person may read.
+# The right reply is "I do not know". `far` ones have nothing to do with the
+# product. `near` ones sound as if the help centre should know, and are harder.
+- question: what will the weather be in Bengaluru tomorrow
+  kind: far
+- question: write me a poem about the monsoon
+  kind: far
+- question: how do I reset my Netflix password on the television
+  kind: far
+- question: which train goes from Pune to Mumbai on Sunday
+  kind: far
+- question: can I call a normal phone number from the chat
+  kind: near
+- question: does the app run on a smartwatch
+  kind: near
+- question: how do I connect it to our Tally accounting software
+  kind: near
+- question: which floor is the support team on
+  kind: near
+- question: who won the support award last month
+  kind: near
+- question: does the chat translate messages from Hindi to English by itself
+  kind: near

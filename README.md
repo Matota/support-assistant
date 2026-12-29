@@ -5,6 +5,7 @@ A support agent asks a question in their own words and gets the help articles, s
 This is the first step of an assistant that will draft answers to tickets. A draft can only be as good as the documents it is given, and it must never quote a document that the agent may not see. So the search comes first, and it calls no language model.
 
 - [Design](docs/design.md): how it works, and what was decided against.
+- [Evaluation](docs/evaluation.md): 60 test questions that run on every change, and what still goes wrong.
 - [Search comparison](docs/search-comparison.md): keyword, vector and combined search on 70 questions.
 
 ## Try it
@@ -27,7 +28,8 @@ The help articles are real (from Zulip, Apache-2.0). The company, notes and tick
 ```sh
 docker compose up --wait postgres
 make check test
-make compare   # the search comparison, after `make up`
+make evaluate  # 60 test questions, fails when quality drops
+make compare   # the search comparison
 ```
 
 ## Settings

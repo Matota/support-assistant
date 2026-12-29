@@ -26,4 +26,8 @@ jobs:
           key: model-${{ hashFiles('src/assistant/embedding.py') }}
       - run: make check
       - run: make test
+      - name: Evaluate the search on 60 questions
+        run: |
+          set -o pipefail
+          make evaluate | tee -a "$GITHUB_STEP_SUMMARY"
       - run: docker build -t support-assistant .

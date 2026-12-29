@@ -16,7 +16,10 @@ def main() -> None:
         {"Authorization": f"Bearer {token}", "Content-Type": "application/json"},
     )
     with urlopen(request) as response:
-        for passage in json.load(response)["passages"]:
+        answer = json.load(response)
+        if not answer["confident"]:
+            print("Not sure that any of these answers the question:")
+        for passage in answer["passages"]:
             print(f"{passage['heading']}\n    {passage['url']}")
 
 

@@ -1,0 +1,137 @@
+# 40 questions that the documents answer. `answers` lists the documents that
+# count as right. `fact` is a piece of text that the reply needs. A search that
+# finds the right document but shows another part of it does not give the fact.
+#
+# Written before the first run. When you correct one, say why in the commit.
+
+# Everyday words
+- question: we want to stop using a channel but keep what was written in it
+  answers: [help-center/archive-a-channel]
+  fact: Archiving a channel
+- question: where can I delete a file I sent by mistake
+  answers: [help-center/manage-your-uploaded-files]
+  fact: uploaded files
+- question: how do I save important messages to find them again later
+  answers: [help-center/star-a-message]
+  fact: Star
+- question: I don't want others to see that I am typing
+  answers: [help-center/typing-notifications]
+  fact: Let recipients see when I'm typing
+- question: show my colleagues that I am on holiday
+  answers: [help-center/status-and-availability]
+  fact: status
+- question: I use the same answer ten times a day, can I store it somewhere
+  answers: [help-center/saved-snippets]
+  fact: saved snippet
+- question: can colleagues see my private email address
+  answers: [help-center/configure-email-visibility]
+  fact: Who can access your email address
+- question: my laptop was stolen, what should I do about my account
+  answers: [help-center/protect-your-account]
+  fact: API key
+- question: the discussion went off topic, can I split it off
+  answers: [help-center/move-content-to-another-topic]
+  fact: Move messages
+- question: how do I put the app on my iPhone
+  answers: [help-center/mobile-app-install-guide]
+  fact: iOS
+- question: what can a moderator do that a normal member can't
+  answers: [help-center/user-roles]
+  fact: Moderator
+- question: let strangers on the internet read one of our channels
+  answers: [help-center/public-access-option]
+  fact: web-public
+- question: we are closing down, how do we remove everything
+  answers: [help-center/deactivate-your-organization]
+  fact: Deactivate organization
+- question: I work for two companies, how do I jump between them in the app
+  answers: [help-center/switching-between-organizations]
+  fact: organizations sidebar
+- question: how many people actually use the chat every day
+  answers: [help-center/analytics]
+  fact: active users
+- question: stop people from changing what they wrote after an hour
+  answers: [help-center/restrict-message-editing-and-deletion]
+  fact: Time limit for editing messages
+- question: forward a mail into the chat
+  answers: [help-center/message-a-channel-by-email]
+  fact: email
+- question: we use Webex, can the call button open that
+  answers: [help-center/configure-call-provider]
+  fact: Webex
+- question: want to add job title and phone number to everybody's profile
+  answers: [help-center/custom-profile-fields]
+  fact: custom profile field
+- question: our legal team doesn't want chat text to appear in emails
+  answers: [help-center/hide-message-content-in-emails]
+  fact: Allow message content in message notification emails
+
+# Short, misspelled or exact, as people type in a hurry
+- question: archve chanel
+  answers: [help-center/archive-a-channel]
+  fact: Archiving a channel
+- question: GDPR DPA
+  answers: [help-center/gdpr-compliance]
+  fact: Data Processing Addendum
+- question: brew install zulip
+  answers: [help-center/desktop-app-install-guide]
+  fact: brew install --cask zulip
+- question: "is:starred"
+  answers: [help-center/star-a-message, help-center/search-for-messages]
+  fact: "is:starred"
+- question: import from teams beta
+  answers: [help-center/import-from-microsoft-teams]
+  fact: beta
+- question: outgoing webhook endpoint url
+  answers: [help-center/outgoing-webhooks]
+  fact: Endpoint URL
+- question: demo org 30 days
+  answers: [help-center/demo-organizations]
+  fact: 30 days
+- question: shortcut for new direct message
+  answers: [help-center/keyboard-shortcuts, help-center/starting-a-new-direct-message]
+  fact: New direct message
+
+# Staff notes and old tickets
+- question: customer says nobody hears the sound of new messages, they use Ubuntu
+  answers: [tickets/4101]
+  fact: choose a notification sound again
+- question: slack import always breaks at the same place
+  answers: [tickets/4113]
+  fact: Make a new Slack export
+- question: they write in Japanese and search gives nothing
+  answers: [tickets/4181, help-center/configure-multi-language-search]
+  fact: search
+- question: 900 people get a mail when somebody writes @all
+  answers: [tickets/4188, help-center/restrict-wildcard-mentions]
+  fact: wildcard mentions
+- question: when should I give up on a ticket and pass it on
+  answers: [notes/escalation]
+  fact: 45 minutes
+- question: customer sent me his password in the ticket
+  answers: [notes/escalation]
+  fact: ask them to change it
+- question: invoice is for more seats than the customer has people
+  groups: [billing]
+  answers: [tickets/4120]
+  fact: licence
+- question: from what amount does a refund need the finance lead
+  groups: [billing]
+  answers: [notes/refund-policy]
+  fact: ₹25,000
+- question: what happens to a customer who is 30 days late with the payment
+  groups: [billing]
+  answers: [notes/late-payment]
+  fact: read-only
+- question: how much discount for 2000 users
+  groups: [billing]
+  answers: [notes/enterprise-discounts]
+  fact: Ask the finance lead
+- question: which customers' certificates can we not watch
+  groups: [security]
+  answers: [notes/saml-outage-october]
+  fact: security register
+- question: do we pay people who report security bugs
+  groups: [security]
+  answers: [notes/vulnerability-reports]
+  fact: never offer money
