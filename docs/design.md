@@ -19,7 +19,7 @@ flowchart LR
 
 **Loading.** One command reads one source. It removes page layout, puts shared parts of articles in place, and cuts each document at its headings into pieces of at most 128 tokens. A piece keeps the title and heading, because "Tap **Mute**" means little alone. Unchanged documents are skipped. A whole source is loaded in one transaction, so a search never sees half of it.
 
-**Searching.** The service checks the token, takes the groups from it, and runs one SQL query. The query first selects the rows for those groups. It ranks them by meaning (vectors) and by rare words (keywords), then combines the two.
+**Searching.** The service checks the token, takes the groups from it, and runs one SQL query. The query first selects the rows for those groups. It ranks them by meaning (vectors) and by rare words (keywords), then combines the two. The pieces before and after a match come along, because a ticket's solution follows its question. The answer also says whether the search is confident.
 
 ## Permissions
 
@@ -59,4 +59,4 @@ flowchart LR
 
 - One list of groups for each document. Rules such as "only tickets of my own region" would need more.
 - Azure's Entra ID leaves the groups out of the token for people in very many groups. They would find too little, never too much.
-- It always returns the nearest documents, even when none answers the question. The drafting step must be able to say "I do not know".
+- It says when it is unsure, but notices only 3 of 10 questions that have no answer. The drafting step must be able to say "I do not know". See [evaluation.md](evaluation.md).

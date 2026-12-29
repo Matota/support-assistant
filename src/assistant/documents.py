@@ -10,6 +10,7 @@ from typing import Any
 
 import yaml
 
+CUTTING = 2  # raise it when chunks() cuts differently, so that all documents are loaded again
 EVERYONE = "everyone"  # every signed-in agent
 
 
@@ -158,6 +159,7 @@ def _sections(text: str) -> Iterator[tuple[str, str]]:
 def _fit(paragraphs: list[str], count_tokens: Callable[[str], int], limit: int) -> Iterator[str]:
     current = ""
     for paragraph in paragraphs:
+        paragraph = paragraph.strip("\n")
         if not paragraph.strip():
             continue
         joined = f"{current}\n\n{paragraph}" if current else paragraph

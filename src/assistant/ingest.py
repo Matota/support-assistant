@@ -6,7 +6,7 @@ from dataclasses import dataclass
 
 import psycopg
 
-from assistant.documents import Document, chunks
+from assistant.documents import CUTTING, Document, chunks
 from assistant.embedding import MAX_TOKENS, MODEL_SHA256, Embedder
 
 
@@ -73,8 +73,8 @@ def ingest(
 
 
 def _fingerprint(document: Document) -> str:
-    # With another model or another size, every document must be loaded again.
-    return hashlib.sha256(f"{document.content_hash} {MODEL_SHA256} {MAX_TOKENS}".encode()).hexdigest()
+    # With another model, or cut in another way, every document must be loaded again.
+    return hashlib.sha256(f"{document.content_hash} {MODEL_SHA256} {MAX_TOKENS} {CUTTING}".encode()).hexdigest()
 
 
 def _save(connection: psycopg.Connection, id: str, source: str, document: Document) -> None:

@@ -9,6 +9,7 @@ import yaml
 from assistant.embedding import Embedder
 from assistant.search import Method, search
 from assistant.settings import Settings
+from eval.suite import prepare
 
 QUESTIONS = Path(__file__).parent / "questions" / "1-first.yaml"
 
@@ -19,7 +20,7 @@ def places(
     """For each question, the place of the first right document in the top 5."""
     result = []
     for item in yaml.safe_load(file.read_text()):
-        found = search(connection, embedder, item["question"], item.get("groups", []), 5, method)
+        found = search(connection, embedder, item["question"], item.get("groups", []), 5, method).passages
         right = [place for place, passage in enumerate(found, start=1) if passage.document_id in item["answers"]]
         result.append(right[0] if right else None)
     return result
@@ -33,7 +34,7 @@ def main() -> None:
     file = Path(sys.argv[1]) if len(sys.argv) > 1 else QUESTIONS
     settings = Settings()
     embedder = Embedder(settings.model_dir)
-    with psycopg.connect(settings.database_url) as connection:
+    with prepare(settings, embedder) as connection:
         known = {id for (id,) in connection.execute("SELECT id FROM documents")}
         questions = yaml.safe_load(file.read_text())
         if wrong := {answer for item in questions for answer in item["answers"]} - known:
