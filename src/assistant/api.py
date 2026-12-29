@@ -1,23 +1,33 @@
+import hmac
 import logging
 import time
 import uuid
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
+from pathlib import Path
 from typing import Annotated
 
 import psycopg
-from fastapi import Depends, FastAPI, HTTPException, Request, Response
-from fastapi.responses import JSONResponse
+from fastapi import Depends, FastAPI, Header, HTTPException, Request, Response
+from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse, RedirectResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from psycopg_pool import ConnectionPool, PoolTimeout
 from pydantic import BaseModel, Field
+from starlette.middleware.sessions import SessionMiddleware
 
+from assistant import review, tickets
 from assistant.embedding import Embedder
 from assistant.search import search
-from assistant.settings import Settings, SignInSettings
+from assistant.settings import ReviewSettings, Settings, SignInSettings
 from assistant.signin import NotSignedIn, Person, ProviderDown, SignIn
 
 log = logging.getLogger("assistant")
+
+
+class TicketCreated(BaseModel):
+    """All that we take from the webhook. The ticket itself is fetched from the helpdesk."""
+
+    ticket_id: int = Field(gt=0, lt=2**63)
 
 
 class Question(BaseModel):
@@ -39,7 +49,7 @@ class Answer(BaseModel):
     passages: list[PassageOut]
 
 
-def create_app(settings: Settings, sign_in_settings: SignInSettings) -> FastAPI:
+def create_app(settings: Settings, sign_in_settings: SignInSettings, review_settings: ReviewSettings) -> FastAPI:
     embedder = Embedder(settings.model_dir)
     sign_in = SignIn(sign_in_settings)
     pool = ConnectionPool(settings.database_url, min_size=1, max_size=5, timeout=3, open=False)
@@ -51,6 +61,27 @@ def create_app(settings: Settings, sign_in_settings: SignInSettings) -> FastAPI:
         pool.close()
 
     app = FastAPI(title="Support assistant", lifespan=lifespan, docs_url=None, redoc_url=None)
+
+    app.add_middleware(
+        SessionMiddleware,
+        secret_key=review_settings.session_key.get_secret_value(),
+        session_cookie="session",
+        max_age=review.HOURS_SIGNED_IN * 3600,
+        https_only=review_settings.public_url.scheme == "https",
+        same_site="lax",
+    )
+    app.include_router(review.create_router(pool, sign_in, review_settings))
+
+    @app.exception_handler(review.PleaseSignIn)
+    def please_sign_in(request: Request, _: Exception) -> Response:
+        if request.method != "GET":
+            # A form may not lead to another website, and its text would be lost.
+            return PlainTextResponse("You were signed out. Go back, copy your text, and sign in again.", 401)
+        return RedirectResponse("/sign-in", 303)
+
+    @app.get("/style.css", include_in_schema=False)
+    def style() -> Response:
+        return FileResponse(Path(__file__).parent / "templates" / "style.css")
 
     def person(
         credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(HTTPBearer(auto_error=False))],
@@ -73,6 +104,13 @@ def create_app(settings: Settings, sign_in_settings: SignInSettings) -> FastAPI:
         try:
             response = await call_next(request)
             response.headers["X-Request-ID"] = request_id
+            response.headers["Content-Security-Policy"] = (
+                "default-src 'none'; style-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'"
+            )
+            response.headers["X-Content-Type-Options"] = "nosniff"
+            response.headers["Referrer-Policy"] = "same-origin"
+            if request.url.path != "/style.css":
+                response.headers["Cache-Control"] = "no-store"
             return response
         finally:
             fields = {
@@ -100,6 +138,17 @@ def create_app(settings: Settings, sign_in_settings: SignInSettings) -> FastAPI:
         with pool.connection() as connection:
             connection.execute("SELECT 1")
         return {"status": "ok"}
+
+    @app.post("/webhooks/freshdesk", status_code=202)
+    def ticket_created(ticket: TicketCreated, x_webhook_secret: Annotated[str, Header()] = "") -> dict[str, str]:
+        # Freshdesk does not sign its webhooks, but it can send a fixed header.
+        expected = review_settings.webhook_secret.get_secret_value()
+        if not hmac.compare_digest(x_webhook_secret.encode(), expected.encode()):
+            raise HTTPException(401, "Wrong secret.")
+        with pool.connection() as connection:
+            new = tickets.receive(connection, ticket.ticket_id)
+        log.info("ticket received", extra={"fields": {"ticket": ticket.ticket_id, "new": new}})
+        return {"status": "queued" if new else "known"}
 
     # POST, so that the question is not in an address that a proxy might log.
     @app.post("/search")

@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block title %}{{ ticket.subject or ticket.id }}{% endblock %}
+{% block main %}
+<h1>{{ ticket.subject or "Ticket " ~ ticket.id }}</h1>
+{% if ticket.gave_up %}<p class="warning">This ticket is stuck: {{ ticket.last_error }}. After fixing the cause, run <code>assistant retry {{ ticket.id }}</code>.</p>{% endif %}
+<section><h2>The customer wrote</h2><p class="text">{{ ticket.question or "Not loaded yet." }}</p></section>
+
+{% if ticket.missing %}
+<p class="warning"><strong>{{ "Not covered by the documents:" if ticket.draft else "No draft:" }}</strong> {{ ticket.missing }}</p>
+{% endif %}
+
+{% if ticket.state == "drafted" %}
+{% set internal = ticket.sources|rejectattr("public")|list %}
+{% if internal %}<p class="warning">This draft uses staff documents, marked below. Check that it gives nothing internal away.</p>{% endif %}
+<form method="post" action="/tickets/{{ ticket.id }}/approve">
+  <input type="hidden" name="token" value="{{ form_token }}">
+  <label for="reply">{{ "Suggested reply" if ticket.draft else "Write a reply, if you know the answer" }}</label>
+  <textarea id="reply" name="text" rows="12" maxlength="20000" required>{{ ticket.draft or "" }}</textarea>
+  <button>Approve as private note</button>
+  <p class="hint">The customer does not see it. You send the reply yourself in the helpdesk.</p>
+</form>
+{% elif ticket.final %}
+<section><h2>Approved by {{ ticket.reviewer }}{{ ", note written" if ticket.state == "sent" else ", note not written yet" }}</h2><p class="text">{{ ticket.final }}</p></section>
+{% elif ticket.state == "rejected" %}
+<section><h2>Rejected by {{ ticket.reviewer }}</h2><p class="text">{{ ticket.reject_reason or "No reason given." }}</p></section>
+{% endif %}
+
+{% if ticket.sources %}
+<section><h2>Sources</h2><ol>
+{% for source in ticket.sources %}
+  <li><a href="{{ source.url }}" target="_blank" rel="noopener noreferrer">{{ source.title }}</a>{% if not source.public %} <span class="internal">staff only</span>{% endif %}
+  <blockquote>{{ source.passage }}</blockquote></li>
+{% endfor %}
+</ol></section>
+{% endif %}
+
+{% if ticket.state == "drafted" %}
+<form method="post" action="/tickets/{{ ticket.id }}/reject">
+  <input type="hidden" name="token" value="{{ form_token }}">
+  <label for="reason">What is wrong with it? (optional)</label>
+  <input id="reason" name="reason" maxlength="500">
+  <button class="plain">Reject</button>
+</form>
+{% endif %}
+{% endblock %}

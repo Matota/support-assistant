@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}Drafted replies{% endblock %}</title>
+<link rel="stylesheet" href="/style.css">
+<header>
+  <a href="/">Drafted replies</a>
+  {% if who %}
+  <form method="post" action="/sign-out"><input type="hidden" name="token" value="{{ form_token }}">
+    <span>{{ who }}</span> <button class="plain">Sign out</button></form>
+  {% endif %}
+</header>
+<main>{% block main %}{% endblock %}</main>
+</html>

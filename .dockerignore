@@ -1,6 +1,7 @@
 .git
 .venv
 /model
+results
 tests
 eval
 docs

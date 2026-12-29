@@ -6,13 +6,17 @@ from pathlib import Path
 
 import psycopg
 import uvicorn
+from psycopg_pool import ConnectionPool
 
 from assistant import api, logs
 from assistant.database import migrate
 from assistant.documents import BadDocument, Document, help_center, internal_notes, solved_tickets
+from assistant.drafting import Drafter
 from assistant.embedding import Embedder, download_model
+from assistant.helpdesk import Freshdesk
 from assistant.ingest import TooManyRemoved, ingest
-from assistant.settings import Settings, SignInSettings
+from assistant.settings import ReviewSettings, Settings, SignInSettings, WorkerSettings
+from assistant.tickets import Worker, retry
 
 SOURCES: dict[str, Callable[[Path], Iterator[Document]]] = {
     "help-center": help_center,
@@ -25,7 +29,10 @@ log = logging.getLogger("assistant")
 def main() -> None:
     parser = argparse.ArgumentParser(prog="assistant")
     commands = parser.add_subparsers(dest="command", required=True)
-    commands.add_parser("serve", help="run the search service")
+    commands.add_parser("serve", help="run the search service and the review page")
+    commands.add_parser("work", help="write drafts, and the notes that people approved")
+    again = commands.add_parser("retry", help="start again with a ticket that was given up")
+    again.add_argument("ticket", type=int)
     commands.add_parser("migrate", help="prepare the database")
     model = commands.add_parser("download-model", help="fetch the search model, once")
     model.add_argument("folder", type=Path)
@@ -43,8 +50,23 @@ def main() -> None:
             log.info("migrated", extra={"fields": {"applied": migrate(Settings().database_url)}})
         case "ingest":
             _ingest(arguments.source, arguments.folder, arguments.allow_removal)
+        case "work":
+            _work()
+        case "retry":
+            with psycopg.connect(Settings().database_url) as connection:
+                if not retry(connection, arguments.ticket):
+                    sys.exit(f"Ticket {arguments.ticket} was not given up.")
         case "serve":
-            uvicorn.run(api.create_app(Settings(), SignInSettings()), host="0.0.0.0", port=8000, log_config=None)  # noqa: S104
+            app = api.create_app(Settings(), SignInSettings(), ReviewSettings())
+            uvicorn.run(app, host="0.0.0.0", port=8000, log_config=None)  # noqa: S104
+
+
+def _work() -> None:
+    settings, worker = Settings(), WorkerSettings()
+    helpdesk = Freshdesk(str(worker.freshdesk_url), worker.freshdesk_api_key.get_secret_value())
+    drafter = Drafter(worker.anthropic_api_key.get_secret_value(), worker.ai_model, worker.ai_base_url)
+    with ConnectionPool(settings.database_url, min_size=1, max_size=2, timeout=10) as pool:
+        Worker(pool, Embedder(settings.model_dir), helpdesk, drafter).run()
 
 
 def _ingest(source: str, folder: Path, allow_removal: bool) -> None:

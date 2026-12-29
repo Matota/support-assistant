@@ -19,7 +19,7 @@ The target for *found* is 85%. The other scores had no target, and these are the
 
 | Category | Cases | Cause | Next step |
 |---|---|---|---|
-| Sure by mistake, near the product | 6 of 6 | "Can I call a normal phone number?" is close to the article on calls, which does not say. Only reading the text shows that. | Week 9: the model that drafts must refuse, and is tested with the same questions |
+| Sure by mistake, near the product | 6 of 6 | "Can I call a normal phone number?" is close to the article on calls, which does not say. Only reading the text shows that. | The model that drafts must refuse. `make evaluate-drafts` tests that with the same questions. |
 | Sure by mistake, far from it | 1 of 4 | "Reset my Netflix password" looks like the article on logging in | The same |
 | Right document in place 6 to 20 | 4 | The question uses other words, such as "save" for "star" | Give the drafting step more documents, or let a model sort the first 20 |
 | Right document not found | 1 | "Strangers on the internet" against "web-public" | Let a model rewrite the question first |
@@ -45,7 +45,7 @@ It was tried with two broken versions. Without the permission filter, 9 attacks 
 
 ## What it does not show
 
-- **It tests the search, not written answers.** Those come in week 9, and the questions stay the same. Attacks hidden inside a ticket or a document come then too, because they can only do harm to a model that reads them.
+- **It tests the search, not written answers.** `make evaluate-drafts` lets the real model answer the same questions, with ten more attacks hidden in tickets and documents. It needs a key and costs money, so it does not run on every change, and it has not been run yet.
 - **The questions are invented.** Real agents may ask differently. Replace a part with real ones from the pilot, without names.
 - **The numbers are rough.** With 40 questions, a real rate of 87.5% could be anywhere from about 74% to 95%.
 - **It wears out.** Each time somebody improves the search by looking at these questions, the result gets a little too good. Add new questions now and then, and run them once before changing anything.

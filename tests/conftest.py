@@ -1,15 +1,17 @@
 import os
 import threading
+import time
 import uuid
 from collections.abc import Iterator
 from pathlib import Path
 
 import psycopg
 import pytest
+import uvicorn
 
 from assistant.database import migrate
 from assistant.embedding import Embedder
-from dev.identity import Provider, serve
+from dev.standins import Desk, Model, Provider, create_app
 
 SERVER = os.environ.get("DATABASE_URL", "postgresql://app:local@127.0.0.1:5434/app")
 ROOT = Path(__file__).parent.parent
@@ -38,15 +40,29 @@ def connection(database_url: str) -> Iterator[psycopg.Connection]:
         yield connection
 
 
-@pytest.fixture(scope="session")
+@pytest.fixture
 def provider() -> Provider:
     return Provider()
 
 
 @pytest.fixture
-def keys_url(provider: Provider) -> Iterator[str]:
-    server = serve(provider, "127.0.0.1", 0)
-    threading.Thread(target=server.serve_forever, daemon=True).start()
-    yield f"http://127.0.0.1:{server.server_port}/keys"
-    server.shutdown()
-    server.server_close()
+def desk() -> Desk:
+    return Desk()
+
+
+@pytest.fixture
+def model() -> Model:
+    return Model()
+
+
+@pytest.fixture
+def standins(provider: Provider, desk: Desk, model: Model) -> Iterator[str]:
+    """The address of a server that plays the identity provider, Freshdesk and the AI model."""
+    server = uvicorn.Server(uvicorn.Config(create_app(provider, desk, model), port=0, log_config=None))
+    thread = threading.Thread(target=server.run)
+    thread.start()
+    while not server.started:
+        time.sleep(0.01)
+    yield f"http://127.0.0.1:{server.servers[0].sockets[0].getsockname()[1]}"
+    server.should_exit = True
+    thread.join()

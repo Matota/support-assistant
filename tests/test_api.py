@@ -2,34 +2,24 @@ import json
 import logging
 import time
 from collections.abc import Iterator
-from pathlib import Path
 
 import jwt
 import psycopg
 import pytest
 from fastapi.testclient import TestClient
 
-from assistant.api import create_app
 from assistant.documents import Document
 from assistant.embedding import Embedder
 from assistant.ingest import ingest
-from assistant.settings import Settings, SignInSettings
-from dev.identity import AUDIENCE, ISSUER, Provider
-
-MODEL = Path(__file__).parent.parent / "model"
-
-
-def client(database_url: str, keys_url: str) -> TestClient:
-    sign_in = SignInSettings(oidc_issuer=ISSUER, oidc_audience=AUDIENCE, oidc_keys_url=keys_url)
-    app = create_app(Settings(database_url=database_url, model_dir=MODEL), sign_in)
-    return TestClient(app, raise_server_exceptions=False)
+from dev.standins import AUDIENCE, ISSUER, Provider
+from tests.helpers import client
 
 
 @pytest.fixture
-def api(database_url: str, keys_url: str, connection: psycopg.Connection, embedder: Embedder) -> Iterator[TestClient]:
+def api(database_url: str, standins: str, connection: psycopg.Connection, embedder: Embedder) -> Iterator[TestClient]:
     note = Document("refunds", "Refunds", "https://x/refunds", ("billing",), "Within 14 days.")
     ingest(connection, embedder, "notes", [note])
-    with client(database_url, keys_url) as started:
+    with client(database_url, standins) as started:
         yield started
 
 
@@ -62,12 +52,12 @@ def test_token_from_somebody_else_is_refused(api: TestClient) -> None:
 
 
 def test_provider_down_is_not_the_same_as_a_wrong_token(database_url: str, provider: Provider) -> None:
-    with client(database_url, "http://127.0.0.1:1/keys") as api:
+    with client(database_url, "http://127.0.0.1:1") as api:
         assert ask(api, provider.token(["billing"]))[0] == 503
 
 
-def test_database_down(keys_url: str, provider: Provider) -> None:
-    with client("postgresql://app:local@127.0.0.1:1/app", keys_url) as api:
+def test_database_down(standins: str, provider: Provider) -> None:
+    with client("postgresql://app:local@127.0.0.1:1/app", standins) as api:
         assert ask(api, provider.token(["billing"]))[0] == 503
         assert api.get("/readyz").status_code == 503
         assert api.get("/healthz").status_code == 200
