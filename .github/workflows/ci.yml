@@ -30,4 +30,8 @@ jobs:
         run: |
           set -o pipefail
           make evaluate | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Attacks and personal data
+        run: |
+          set -o pipefail
+          make evaluate-attacks evaluate-masking | tee -a "$GITHUB_STEP_SUMMARY"
       - run: docker build -t support-assistant .

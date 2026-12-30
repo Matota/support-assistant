@@ -11,6 +11,7 @@ class Ticket:
     id: int
     subject: str
     text: str
+    customer: str = ""
 
 
 class HelpdeskError(Exception):
@@ -33,8 +34,9 @@ class Freshdesk:
         self._http = httpx2.Client(base_url=url, auth=(api_key, "X"), timeout=10)
 
     def ticket(self, id: int) -> Ticket:
-        found = self._call("GET", f"/api/v2/tickets/{id}").json()
-        return Ticket(id, found.get("subject") or "", found.get("description_text") or "")
+        found = self._call("GET", f"/api/v2/tickets/{id}", params={"include": "requester"}).json()
+        customer = (found.get("requester") or {}).get("name") or ""
+        return Ticket(id, found.get("subject") or "", found.get("description_text") or "", customer)
 
     def find_private_note(self, ticket_id: int, mark: str) -> int | None:
         """The note that holds this mark, if an earlier try has written it."""

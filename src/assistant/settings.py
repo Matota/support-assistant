@@ -51,3 +51,5 @@ class ModelSettings(BaseSettings):
     # Without these, the provider's usual model and address.
     ai_model: str | None = None
     ai_base_url: str | None = None
+    # Words that look like names but must not be hidden, such as the product. With commas between.
+    words_to_keep: str = ""

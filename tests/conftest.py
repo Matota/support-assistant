@@ -11,6 +11,7 @@ import uvicorn
 
 from assistant.database import migrate
 from assistant.embedding import Embedder
+from assistant.masking import Masker
 from dev.standins import Desk, Model, Provider, create_app
 
 SERVER = os.environ.get("DATABASE_URL", "postgresql://app:local@127.0.0.1:5434/app")
@@ -20,6 +21,11 @@ ROOT = Path(__file__).parent.parent
 @pytest.fixture(scope="session")
 def embedder() -> Embedder:
     return Embedder(ROOT / "model")
+
+
+@pytest.fixture(scope="session")
+def masker() -> Masker:
+    return Masker(["Zulip"])
 
 
 @pytest.fixture

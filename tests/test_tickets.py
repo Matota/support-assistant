@@ -14,12 +14,15 @@ from assistant.drafting import Claude, Drafter
 from assistant.embedding import Embedder
 from assistant.helpdesk import Freshdesk
 from assistant.ingest import ingest
+from assistant.masking import Masker
 from assistant.tickets import MOST_ATTEMPTS, Worker
 from dev.standins import FRESHDESK_KEY, Desk, Model
 
 
 @pytest.fixture
-def worker(database_url: str, embedder: Embedder, standins: str, connection: psycopg.Connection) -> Iterator[Worker]:
+def worker(
+    database_url: str, embedder: Embedder, standins: str, connection: psycopg.Connection, masker: Masker
+) -> Iterator[Worker]:
     ingest(connection, embedder, "help-center", [
         Document("sound", "Sounds", "https://zulip.com/help/sound", ("everyone",),
                  "Choose a notification sound in the personal settings of the app."),
@@ -29,7 +32,7 @@ def worker(database_url: str, embedder: Embedder, standins: str, connection: psy
                  "Customers without notification sound get a refund of 5000."),
     ])  # fmt: skip
     with ConnectionPool(database_url, min_size=1, max_size=2) as pool:
-        yield Worker(pool, embedder, Freshdesk(standins, FRESHDESK_KEY), Drafter(Claude("key", "m", standins)))
+        yield Worker(pool, embedder, Freshdesk(standins, FRESHDESK_KEY), Drafter(Claude("key", "m", standins), masker))
 
 
 def row(connection: psycopg.Connection, id: int) -> dict[str, Any]:

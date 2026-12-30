@@ -1,6 +1,6 @@
 # Connect Freshdesk
 
-You need a plan or a trial that allows API calls and webhooks. A trial allows 50 calls a minute, and a ticket needs about four.
+You need a plan or a trial that allows API calls and webhooks. A trial allows 50 calls a minute, and a ticket needs about five.
 
 1. **Key.** Open your profile settings as an agent who may see all tickets, and copy the API key. Set `FRESHDESK_URL` (such as `https://example.freshdesk.com`) and `FRESHDESK_API_KEY`.
 2. **Secret.** Make one with `openssl rand -hex 32` and set it as `WEBHOOK_SECRET`.

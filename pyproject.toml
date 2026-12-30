@@ -5,6 +5,7 @@ description = "Finds the right help article or old ticket for a support agent, a
 requires-python = ">=3.13"
 dependencies = [
   "anthropic>=2.25",
+  "en-core-web-lg",
   "fastapi>=0.170",
   "httpx2>=2",
   "itsdangerous>=2.2",
@@ -16,6 +17,7 @@ dependencies = [
   "pyjwt[crypto]>=2.15",
   "python-multipart>=0.0.20",
   "pyyaml>=6.0",
+  "spacy>=3.8.21",
   "tokenizers>=1.0",
   "uvicorn>=0.58",
 ]
@@ -53,9 +55,12 @@ plugins = ["pydantic.mypy"]
 files = ["src", "eval", "dev"]
 
 [[tool.mypy.overrides]]
-module = ["onnxruntime.*"]
+module = ["onnxruntime.*", "en_core_web_lg"]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]
 pythonpath = ["."]
 addopts = "-q"
+
+[tool.uv.sources]
+en-core-web-lg = { url = "https://github.com/explosion/spacy-models/releases/download/en_core_web_lg-3.8.0/en_core_web_lg-3.8.0-py3-none-any.whl" }

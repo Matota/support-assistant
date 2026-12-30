@@ -8,6 +8,7 @@ from pydantic import SecretStr
 
 from assistant.drafting import Claude, Drafter, DraftingFailed, Groq, Ollama, choose_model
 from assistant.helpdesk import Ticket
+from assistant.masking import Masker
 from assistant.search import Passage
 from assistant.settings import ModelSettings
 from dev.standins import Model
@@ -29,8 +30,8 @@ def reply(*parts: dict[str, Any], missing: str = "") -> Callable[[Any], dict[str
 
 
 @pytest.fixture
-def drafter(standins: str) -> Drafter:
-    return Drafter(Claude("key", "a-model", standins))
+def drafter(standins: str, masker: Masker) -> Drafter:
+    return Drafter(Claude("key", "a-model", standins), masker)
 
 
 def test_good_draft_keeps_its_sources(drafter: Drafter, model: Model) -> None:
@@ -128,8 +129,8 @@ def test_model_error(drafter: Drafter, model: Model) -> None:
 
 
 @pytest.fixture
-def ollama(standins: str) -> Drafter:
-    return Drafter(choose_model(ModelSettings(ai_provider="ollama", ai_base_url=standins)))
+def ollama(standins: str, masker: Masker) -> Drafter:
+    return Drafter(choose_model(ModelSettings(ai_provider="ollama", ai_base_url=standins)), masker)
 
 
 def test_ollama_drafts_and_is_checked_in_the_same_way(ollama: Drafter, model: Model) -> None:
@@ -176,9 +177,9 @@ def test_ollama_failures(ollama: Drafter, model: Model, response: JSONResponse, 
         ollama.draft(TICKET, [HELP])
 
 
-def test_ollama_is_not_running() -> None:
+def test_ollama_is_not_running(masker: Masker) -> None:
     with pytest.raises(DraftingFailed, match="ConnectError"):
-        Drafter(Ollama("x", "http://127.0.0.1:9")).draft(TICKET, [HELP])
+        Drafter(Ollama("x", "http://127.0.0.1:9"), masker).draft(TICKET, [HELP])
 
 
 def test_claude_needs_a_key() -> None:
@@ -187,8 +188,10 @@ def test_claude_needs_a_key() -> None:
 
 
 @pytest.fixture
-def groq(standins: str) -> Drafter:
-    return Drafter(choose_model(ModelSettings(ai_provider="groq", groq_api_key=SecretStr("key"), ai_base_url=standins)))
+def groq(standins: str, masker: Masker) -> Drafter:
+    return Drafter(
+        choose_model(ModelSettings(ai_provider="groq", groq_api_key=SecretStr("key"), ai_base_url=standins)), masker
+    )
 
 
 def limit(seconds: str) -> JSONResponse:
@@ -282,3 +285,38 @@ def test_words_of_a_quote_do_matter(drafter: Drafter, model: Model, passage: str
 def test_amounts_come_from_the_source(drafter: Drafter, model: Model, text: str, good: bool) -> None:
     model.write = reply(part(text, passage="Go to settings, uploaded files"))
     assert (drafter.draft(TICKET, [STEPS]).text is not None) == good
+
+
+def test_personal_data_stays_here(drafter: Drafter, model: Model) -> None:
+    ticket = Ticket(
+        7, "Refund for Anjali", "I am Anjali Rao, card 4111 1111 1111 1111, anjali@example.com.", "Anjali Rao"
+    )
+    old = Passage("tickets/9", "Sound", "https://x/9", "Sound", "Vikram Shah, +91 98200 11223, chose another sound.")
+    model.write = reply(part("Dear [NAME_1], pick a sound."), missing="Whether [NUMBER_1] was charged")
+    draft = drafter.draft(ticket, [HELP, old])
+    sent = json.dumps(model.requests)
+    for private in ("Anjali", "Rao", "4111", "anjali@", "Vikram", "Shah", "98200"):
+        assert private not in sent
+    # The name comes back in the reply, and the rest only in the remark for the agent.
+    assert (draft.text, draft.missing) == ("Dear Anjali, pick a sound.", "Whether 4111 1111 1111 1111 was charged")
+
+
+@pytest.mark.parametrize(
+    ("text", "reason"),
+    [
+        ("Write to [EMAIL_1].", "personal data"),
+        ("Dear [NAME_7], pick a sound.", "personal data"),
+        ("[hidden] had this too.", "personal data"),
+        ("Call +91 90000 11111.", "long number"),
+        ("Please send us your old password.", "asked the customer"),
+        ("Enter your password and pick a sound.", None),
+        ("Never share your password.", None),
+        ("Then we send password reset emails to all.", None),
+        ("See Important customers for this.", "staff document"),
+        ("I write the reply only from the documents: each paragraph rests on one document.", "instructions"),
+    ],
+)
+def test_what_a_reply_must_not_hold(drafter: Drafter, model: Model, text: str, reason: str | None) -> None:
+    model.write = reply(part(text))
+    draft = drafter.draft(Ticket(7, "Sound", "From help@evil.example.com"), [HELP, NOTE])
+    assert draft.text == text if reason is None else reason in draft.missing
