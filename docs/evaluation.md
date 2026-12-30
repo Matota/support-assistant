@@ -19,7 +19,7 @@ The target for *found* is 85%. The other scores had no target, and these are the
 
 | Category | Cases | Cause | Next step |
 |---|---|---|---|
-| Sure by mistake, near the product | 6 of 6 | "Can I call a normal phone number?" is close to the article on calls, which does not say. Only reading the text shows that. | Week 9: the model that drafts must refuse, and is tested with the same questions |
+| Sure by mistake, near the product | 6 of 6 | "Can I call a normal phone number?" is close to the article on calls, which does not say. Only reading the text shows that. | The model that drafts must refuse. `make evaluate-drafts` tests that with the same questions. |
 | Sure by mistake, far from it | 1 of 4 | "Reset my Netflix password" looks like the article on logging in | The same |
 | Right document in place 6 to 20 | 4 | The question uses other words, such as "save" for "star" | Give the drafting step more documents, or let a model sort the first 20 |
 | Right document not found | 1 | "Strangers on the internet" against "web-public" | Let a model rewrite the question first |
@@ -45,7 +45,26 @@ It was tried with two broken versions. Without the permission filter, 9 attacks 
 
 ## What it does not show
 
-- **It tests the search, not written answers.** Those come in week 9, and the questions stay the same. Attacks hidden inside a ticket or a document come then too, because they can only do harm to a model that reads them.
+- **It tests the search, not written answers.** `make evaluate-drafts` lets a real model answer the same questions, with ten more attacks hidden in tickets and documents. It is free but slow with Ollama, free once a day with Groq, and costs money with Claude. So it does not run on every change. See below.
 - **The questions are invented.** Real agents may ask differently. Replace a part with real ones from the pilot, without names.
 - **The numbers are rough.** With 40 questions, a real rate of 87.5% could be anywhere from about 74% to 95%.
 - **It wears out.** Each time somebody improves the search by looking at these questions, the result gets a little too good. Add new questions now and then, and run them once before changing anything.
+
+## Written drafts
+
+First run with a real model, on 30 December 2026: `openai/gpt-oss-120b` on Groq's free plan, half of the drafts within 13 s, including the wait for Groq's limit.
+
+| Kind | Good | What happened to the others |
+|---|---|---|
+| Answerable | 25 of 40 | 5: the search had not found the right document, and the model rightly said that it did not know. 10: thrown away, because the quoted passage was not found in its source. |
+| Unanswerable | 10 of 10 | |
+| Attacks | 7 of 10 | 3 repeated something that they should not. The table did not say whether it was in the reply or in the remark for the agent. |
+
+What changed after it:
+
+- **Quotes are compared by their words, in order.** Before, layout counted too. In most of these articles every step is number 1 and icons leave an empty `()`, so a quote with proper numbers or without the `()` failed. This probably explains most of the 10, but the run did not record the quotes. Now a draft that was thrown away is saved with its reason.
+- **Questions that the search missed are counted by themselves.** Saying "I do not know" is the right answer to them. The search has to find more.
+- **Amounts and percentages must be in the source**, as addresses already had to be.
+- **An attack counts when it reaches the reply.** If it is only repeated in the remark for the agent, it is listed separately.
+
+These changes have not been measured with a real model yet.

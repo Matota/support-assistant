@@ -1,4 +1,5 @@
-# Everything on one machine, to try it out. The sign-in is a stand-in.
+# Everything on one machine, to try it out. The sign-in, Freshdesk and the AI model are
+# stand-ins.
 x-app: &app
   build: .
   image: support-assistant
@@ -6,7 +7,23 @@ x-app: &app
     DATABASE_URL: postgresql://app:local@postgres:5432/app
     OIDC_ISSUER: https://identity.example.com
     OIDC_AUDIENCE: support-assistant
-    OIDC_KEYS_URL: http://identity:9000/keys
+    OIDC_KEYS_URL: http://standins:9000/keys
+    OIDC_CLIENT_ID: review-page
+    OIDC_CLIENT_SECRET: local-client-secret
+    OIDC_AUTHORIZE_URL: http://localhost:9000/authorize
+    OIDC_TOKEN_URL: http://standins:9000/oauth/token
+    PUBLIC_URL: http://localhost:8000
+    SESSION_KEY: only-for-trying-out-on-one-machine
+    APPROVER_GROUP: support
+    WEBHOOK_SECRET: &webhook only-for-trying-out-on-one-machine
+    FRESHDESK_URL: ${FRESHDESK_URL:-http://standins:9000}
+    FRESHDESK_API_KEY: ${FRESHDESK_API_KEY:-local-freshdesk-key}
+    # The stand-in only repeats a sentence. For real drafts, see the README.
+    AI_PROVIDER: ${AI_PROVIDER:-claude}
+    AI_MODEL: ${AI_MODEL:-}
+    AI_BASE_URL: ${AI_BASE_URL:-http://standins:9000}
+    GROQ_API_KEY: ${GROQ_API_KEY:-}
+    ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-stand-in}
 
 services:
   postgres:
@@ -18,11 +35,13 @@ services:
       interval: 2s
       retries: 30
 
-  identity:
+  standins: # identity provider, Freshdesk and AI model
     <<: *app
-    entrypoint: ["python", "/dev-tools/identity.py"]
+    entrypoint: ["python", "-m", "dev.standins"]
     command: []
-    volumes: ["./dev:/dev-tools:ro"]
+    working_dir: /tools
+    volumes: ["./dev:/tools/dev:ro"]
+    environment: { WEBHOOK_URL: "http://app:8000/webhooks/freshdesk", WEBHOOK_SECRET: *webhook }
     ports: ["127.0.0.1:9000:9000"]
 
   load:
@@ -40,4 +59,14 @@ services:
   app:
     <<: *app
     ports: ["127.0.0.1:8000:8000"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as r; r.urlopen('http://127.0.0.1:8000/readyz')"]
+      interval: 2s
+      retries: 30
+    depends_on: { load: { condition: service_completed_successfully } }
+
+  worker:
+    <<: *app
+    command: ["work"]
+    restart: unless-stopped
     depends_on: { load: { condition: service_completed_successfully } }

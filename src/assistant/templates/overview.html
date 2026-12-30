@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block main %}
+<nav>{% for name in lists %}<a href="/?show={{ name }}" {% if name == show %}aria-current="page"{% endif %}>{{ name|capitalize }}</a>{% endfor %}</nav>
+{% if not rows %}<p>{{ {"waiting": "No draft is waiting for you.", "done": "Nothing has been decided yet.", "stuck": "No ticket is stuck."}[show] }}</p>{% endif %}
+<ul class="tickets">
+{% for row in rows %}
+  <li><a href="/tickets/{{ row.id }}">
+    <strong>{{ row.subject or "Ticket " ~ row.id }}</strong>
+    <span>{{ row.id }} · {{ row.created_at.strftime("%-d %b, %H:%M") }} UTC ·
+    {% if row.gave_up %}{{ row.last_error }}
+    {% elif row.state == "drafted" %}{{ "Draft ready" if row.answered else "No answer in the documents" }}
+    {% elif row.state == "approved" %}Approved by {{ row.reviewer }}, note not written yet
+    {% elif row.state == "sent" %}Approved by {{ row.reviewer }}, note written
+    {% else %}Rejected by {{ row.reviewer }}{% endif %}</span></a></li>
+{% endfor %}
+</ul>
+{% endblock %}

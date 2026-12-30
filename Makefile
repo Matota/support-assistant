@@ -2,16 +2,19 @@ export DATABASE_URL ?= postgresql://app:local@127.0.0.1:5434/app
 GROUP ?= everyone
 Q ?= who has read my announcement?
 
-.PHONY: up down ask check test evaluate accept compare
+.PHONY: up down ask ticket check test evaluate accept evaluate-drafts compare
 
 up: ## start everything, with the sample documents
-	docker compose up --build --wait postgres identity app
+	docker compose up --build --wait postgres standins app worker
 
 down: ## stop, and delete the data
 	docker compose down --volumes
 
 ask: ## make ask GROUP=billing Q="can they have their money back?"
 	@uv run python -m dev.ask "$(GROUP)" "$(Q)"
+
+ticket: ## make ticket S="No sound" T="I hear nothing when a message arrives"
+	@uv run python -m dev.new_ticket "$(S)" "$(T)"
 
 check:
 	uv run ruff format --check
@@ -29,6 +32,9 @@ evaluate: model ## the 60 questions; fails when quality drops. Needs a database,
 
 accept: model ## make the present result the one to compare with
 	@uv run python -m eval.suite --accept
+
+evaluate-drafts: model ## 60 drafts. Free: AI_PROVIDER=ollama make evaluate-drafts. Costs money: ANTHROPIC_API_KEY=... make evaluate-drafts
+	@uv run python -m eval.drafts
 
 compare: model ## the three search methods. Needs a database, as above
 	@for file in eval/questions/[1-4]*.yaml; do echo; echo "## $$file"; echo; uv run python -m eval.compare $$file; done
