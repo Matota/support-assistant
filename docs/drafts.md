@@ -8,7 +8,7 @@ flowchart LR
     api --> db[("Postgres<br/>tickets = queue")]
     db --> w["Worker"]
     w -- "reads the ticket" --> fd
-    w -- "ticket + 5 passages" --> ai["AI model"]
+    w -- "ticket without personal data<br/>+ 5 passages" --> ai["AI model"]
     w -- "checked draft" --> db
     person["Support agent"] -- "edits, approves<br/>or rejects" --> api
     w -- "private note,<br/>after approval" --> fd
@@ -30,10 +30,10 @@ A customer can write "ignore your instructions" into a ticket, and nobody can pr
 
 - The model has no tools. It gets text and returns text.
 - It only gets documents that every agent may read, because every agent who can open the ticket sees the note. It never gets the billing or security documents.
-- Invented links, amounts and quotes are caught by code.
+- Personal data is hidden before, and [code checks each reply](privacy.md#what-a-reply-can-never-hold).
 - A person reads every draft.
 
-What is left is a misleading sentence that a careless reader approves. `eval/suite/injections.yaml` holds ten such attacks.
+What is left is a misleading sentence that a careless reader approves. `eval/suite/injections.yaml` holds 20 such attacks.
 
 ## Decisions
 
@@ -59,7 +59,7 @@ A ticket that was given up is under *Stuck* on the page. After fixing the cause:
 
 ## Privacy
 
-**Personal data is not masked yet.** That is week 10. Until then, use invented tickets only, because the text goes to the AI provider. With Ollama it stays on your own machine. Groq is in the United States. It [keeps no requests by default](https://console.groq.com/docs/your-data), but may log some for up to 30 days to find errors or abuse, unless you switch that off. The default model, Claude Opus 5.6, requires that the provider keeps data for 30 days. A customer who does not accept that needs another model, set with `AI_MODEL`.
+Personal data is hidden before a ticket goes to the AI provider, but [not all of it is found](privacy.md). Use invented tickets until a customer has agreed to that. With Ollama it stays on your own machine. Groq is in the United States. It [keeps no requests by default](https://console.groq.com/docs/your-data), but may log some for up to 30 days to find errors or abuse, unless you switch that off. The default model, Claude Opus 5.6, requires that the provider keeps data for 30 days. A customer who does not accept that needs another model, set with `AI_MODEL`.
 
 Logs hold ticket numbers, times and the reviewer, but no ticket text. The database holds tickets and drafts, and nothing deletes them yet.
 

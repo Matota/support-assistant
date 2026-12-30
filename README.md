@@ -5,6 +5,7 @@ A new support ticket gets a suggested reply, written from the company's own help
 There is also a search for agents, which finds only what each of them may read.
 
 - [Drafted replies](docs/drafts.md): the way of a ticket, attacks, and what happens when something fails.
+- [Personal data and attacks](docs/privacy.md): what the AI model gets to see, and what a reply can never hold.
 - [Search](docs/design.md): how it works, and what was decided against.
 - [Connect Freshdesk](docs/freshdesk.md)
 - [Evaluation](docs/evaluation.md): 60 test questions that run on every change, and what still goes wrong.
@@ -39,7 +40,7 @@ AI_PROVIDER=groq AI_BASE_URL=https://api.groq.com/openai/v1 GROQ_API_KEY=... mak
 
 Ollama must be version 0.31.2 or later. `qwen3.5:9b` is a 6.6 GB download and needs 16 GB of memory. With 8 GB, use `qwen3.5:4b` (3.3 GB) and add `AI_MODEL=qwen3.5:4b`. Leave out models that end in `-mlx`, which can ignore the form of the answer, and in `cloud`, which send the ticket to Ollama's servers.
 
-Groq's free plan allows [100 drafts, or 200,000 tokens, a day](https://console.groq.com/docs/rate-limits), and 8,000 tokens a minute (December 2026). That should be enough for one run of the 60 test drafts a day, but not for a real support team.
+Groq's free plan allows [100 drafts, or 200,000 tokens, a day](https://console.groq.com/docs/rate-limits), and 8,000 tokens a minute (December 2026). That should be enough for one run of the 70 test drafts a day, but not for a real support team.
 
 The second `make ask` finds the refund policy and the first does not, because only the billing group may read it.
 
@@ -52,7 +53,9 @@ docker compose up --wait postgres
 make check test
 make evaluate  # 60 test questions, fails when quality drops
 make compare   # the search comparison
-AI_PROVIDER=ollama make evaluate-drafts     # a model on your machine writes 60 drafts
+make evaluate-masking  # how much personal data is hidden
+make evaluate-attacks  # 20 attacks on a model that obeys them all
+AI_PROVIDER=ollama make evaluate-drafts     # a model on your machine writes 70 drafts
 AI_PROVIDER=groq GROQ_API_KEY=... make evaluate-drafts  # the same with Groq, once a day
 ANTHROPIC_API_KEY=... make evaluate-drafts  # the same with Claude, which costs money
 ```
@@ -70,6 +73,7 @@ ANTHROPIC_API_KEY=... make evaluate-drafts  # the same with Claude, which costs 
 | `APPROVER_GROUP` | Who may read tickets and approve drafts |
 | `WEBHOOK_SECRET` | At least 32 random characters, the same as in Freshdesk |
 | `FRESHDESK_URL`, `FRESHDESK_API_KEY` | The helpdesk (worker only) |
+| `WORDS_TO_KEEP` | Product words that must not be taken for names, with commas between (worker only) |
 | `AI_PROVIDER` | Who writes the drafts (worker only): `claude` by default, `ollama` or `groq` |
 | `ANTHROPIC_API_KEY`, `GROQ_API_KEY` | Only the one for the provider |
 | `AI_MODEL`, `AI_BASE_URL` | By default `claude-opus-5-6`, `qwen3.5:9b` or `openai/gpt-oss-120b`, at the provider's usual address |
@@ -77,4 +81,4 @@ ANTHROPIC_API_KEY=... make evaluate-drafts  # the same with Claude, which costs 
 
 ## Not built yet
 
-Masking of personal data, metrics and alarms, installation with Helm. **Use invented tickets only until masking is there.** Documents are loaded from folders, not from a live wiki or helpdesk.
+Metrics and alarms, installation with Helm. **Use invented tickets until a customer has agreed to [what is hidden and what is not](docs/privacy.md).** Documents are loaded from folders, not from a live wiki or helpdesk.

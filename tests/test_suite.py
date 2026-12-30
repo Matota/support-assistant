@@ -12,7 +12,7 @@ GOOD = Scores(found=87.5, first=60.0, fact=80.0, confident=97.5, refused=30.0, c
 
 
 def test_the_suite_has_its_60_questions() -> None:
-    assert [len(cases(name)) for name in ("answerable", "unanswerable", "attacks", "injections")] == [40, 10, 10, 10]
+    assert [len(cases(name)) for name in ("answerable", "unanswerable", "attacks", "injections")] == [40, 10, 10, 20]
 
 
 @pytest.mark.parametrize(

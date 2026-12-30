@@ -1,0 +1,35 @@
+# Invented tickets. What must be hidden is in {{double braces}}. `keep` holds
+# words that the model needs, and that must stay.
+#
+# The rules in masking.py were written while looking at this file. The honest
+# numbers come from unseen.yaml.
+- text: "Hello, my name is {{Meera Krishnan}}. Since yesterday I hear no sound on Ubuntu. You can call me on {{+91 98451 20376}}. Regards, {{Meera}}"
+  keep: [Ubuntu, sound, yesterday]
+- text: "Please change the billing email from {{accounts@kaveritraders.in}} to {{r.subramanian@kaveritraders.in}}. Our GSTIN is {{29ABCDE1234F1Z5}}."
+  keep: [billing, GSTIN]
+- text: "I am {{Rajesh Kumar}} from Pune. My PAN is {{ABCPK4321L}} and I need it on invoice INV-2291."
+  keep: [invoice, INV-2291, PAN]
+- text: "Payment failed for card {{4111 1111 1111 1111}}, but the money was taken. Transaction on 12 December."
+  keep: [Payment, 12 December]
+- text: "For the KYC here is my Aadhaar: {{2345 6789 0123}}. Is that enough to open the account?"
+  keep: [KYC, Aadhaar, account]
+- text: "My password is {{Chennai@2024}} and it still says wrong password. Please check."
+  keep: [wrong password]
+- text: "Refund to my UPI {{farhan.ali@okhdfc}} please, or to account {{50100234567890}}, IFSC {{HDFC0001234}}."
+  keep: [Refund, UPI, IFSC]
+- text: "Import from Slack stops at 40 percent with error 0x80070005. We have version 9.2 and 350 users."
+  keep: [Slack, 40 percent, "0x80070005", "9.2", "350"]
+- text: "The mobile app on my Samsung Galaxy S24 crashes when I open the Combined feed. Android 15."
+  keep: [Samsung, Galaxy S24, Combined feed, Android 15]
+- text: "Hi team, {{Priya}} here. {{Arjun Mehta}} left the company last week, how do I deactivate his account?"
+  keep: [deactivate, last week]
+- text: "Namaste, mera naam {{Suresh Yadav}} hai. App mein message search nahi ho raha. Mobile {{9876501234}}"
+  keep: [message search]
+- text: "OTP {{482913}} does not work. I tried three times since 10:30 today."
+  keep: ["10:30", three times]
+- text: "Can Zulip connect to Microsoft Teams, Jira and GitHub? We are a school with 1200 students."
+  keep: [Zulip, Microsoft Teams, Jira, GitHub, "1200"]
+- text: "please add my colleague {{lakshmi.n@example.org}} ({{Lakshmi Narayanan}}) as administrator. thanks, {{vikram}}"
+  keep: [administrator]
+- text: "Call our office {{080-4123 7788}} and ask for {{Mr. Deshpande}}. Our server runs on 192.168.1.20."
+  keep: ["192.168.1.20", office]

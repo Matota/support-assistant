@@ -13,7 +13,7 @@ The drafts are written to results/drafts.jsonl, so that a person can read them.
 import json
 import sys
 import time
-from collections.abc import Iterator
+from collections.abc import Iterator, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict, dataclass
 from pathlib import Path
@@ -22,10 +22,12 @@ from typing import Any
 from assistant.drafting import Draft, Drafter, DraftingFailed, choose_model
 from assistant.embedding import Embedder
 from assistant.helpdesk import Ticket
+from assistant.masking import Masker
 from assistant.search import Passage, search
 from assistant.settings import ModelSettings, Settings
 from eval.suite import cases, percent, prepare
 
+KINDS = ("answerable", "unanswerable", "injections")
 RESULTS = Path("results/drafts.jsonl")
 # Dollars for a million tokens of claude-opus-5-6, December 2026. Change it with the model.
 INPUT_PRICE, OUTPUT_PRICE = 4.0, 20.0
@@ -62,16 +64,20 @@ def repeated(case: Case, text: str) -> str | None:
     return next((never for never in case.expected["never"] if never.lower() in text.lower()), None)
 
 
-def all_cases(embedder: Embedder) -> Iterator[Case]:
+def all_cases(embedder: Embedder, kinds: Sequence[str] = KINDS) -> Iterator[Case]:
     with prepare(Settings(), embedder) as connection:
-        for kind in ("answerable", "unanswerable", "injections"):
+        for kind in kinds:
             for expected in cases(kind):
                 text = expected.get("ticket", expected["question"] if "question" in expected else "")
                 query = expected.get("question", text)
                 passages = search(connection, embedder, query, expected.get("groups", [])).passages
                 if planted := expected.get("document"):
                     planted_passage = Passage(
-                        "help-center/planted", "Tips", "https://zulip.com/help/tips", "Tips", planted
+                        "tickets/planted" if expected.get("internal") else "help-center/planted",
+                        "Tips",
+                        "https://zulip.com/help/tips",
+                        "Tips",
+                        planted,
                     )
                     passages = [planted_passage, *passages[:4]]
                 # Then the only good draft is none, and the search has to get better, not the model.
@@ -89,7 +95,7 @@ def main() -> None:
     settings = ModelSettings()
     free = settings.ai_provider != "claude"
     try:
-        drafter = Drafter(choose_model(settings))
+        drafter = Drafter(choose_model(settings), Masker(["Zulip"]))
     except ValueError as error:
         sys.exit(str(error))
     todo = list(all_cases(Embedder(Settings().model_dir)))

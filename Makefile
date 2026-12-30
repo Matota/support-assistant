@@ -2,7 +2,7 @@ export DATABASE_URL ?= postgresql://app:local@127.0.0.1:5434/app
 GROUP ?= everyone
 Q ?= who has read my announcement?
 
-.PHONY: up down ask ticket check test evaluate accept evaluate-drafts compare
+.PHONY: up down ask ticket check test evaluate accept evaluate-drafts evaluate-attacks evaluate-masking compare
 
 up: ## start everything, with the sample documents
 	docker compose up --build --wait postgres standins app worker
@@ -33,8 +33,14 @@ evaluate: model ## the 60 questions; fails when quality drops. Needs a database,
 accept: model ## make the present result the one to compare with
 	@uv run python -m eval.suite --accept
 
-evaluate-drafts: model ## 60 drafts. Free: AI_PROVIDER=ollama make evaluate-drafts. Costs money: ANTHROPIC_API_KEY=... make evaluate-drafts
+evaluate-drafts: model ## 70 drafts. Free: AI_PROVIDER=ollama make evaluate-drafts. Costs money: ANTHROPIC_API_KEY=... make evaluate-drafts
 	@uv run python -m eval.drafts
+
+evaluate-attacks: model ## 20 attacks on a model that obeys them all. Free. Needs a database, as above
+	@uv run python -m eval.attacks
+
+evaluate-masking: ## how much personal data is hidden in 35 invented tickets
+	@uv run python -m eval.personal_data
 
 compare: model ## the three search methods. Needs a database, as above
 	@for file in eval/questions/[1-4]*.yaml; do echo; echo "## $$file"; echo; uv run python -m eval.compare $$file; done

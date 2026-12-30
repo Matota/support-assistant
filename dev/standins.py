@@ -57,9 +57,10 @@ class Desk:
         self.failures: list[Response] = []  # given instead of the next answers
         self.notes_are_public = False
 
-    def add(self, subject: str, text: str) -> int:
+    def add(self, subject: str, text: str, customer: str = "Meera Krishnan") -> int:
         id = len(self.tickets) + 1
         self.tickets[id] = {"id": id, "subject": subject, "description_text": text, "status": 2}
+        self.tickets[id]["requester"] = {"name": customer}
         self.notes[id] = []
         return id
 

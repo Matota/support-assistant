@@ -1,0 +1,42 @@
+# Invented tickets, written before the rules and not used to improve them.
+# What must be hidden is in {{double braces}}, and `keep` must stay.
+- text: "Dear Sir/Madam, I, {{Anjali Deshmukh}}, cannot log in since Monday. Kindly revert on {{anjali_d@example.com}} or {{+91-99300 45678}}."
+  keep: [log in, Monday]
+- text: "Hi, {{Mohammed Irfan}} this side from Hyderabad. How can I export all messages of 2025?"
+  keep: [export, "2025"]
+- text: "PAN {{bqzps8812k}} was entered wrongly on invoice 2026-0417. The correct one is {{BQZPS8821K}}."
+  keep: [invoice, 2026-0417]
+- text: "I paid with {{5500-0055-5555-5559}} on 3 Jan. The receipt still shows the old plan, Cloud Standard."
+  keep: [3 Jan, receipt, Cloud Standard]
+- text: "aadhaar no {{987654321098}} submitted, please confirm. {{Gurpreet Singh}}, Ludhiana"
+  keep: [aadhaar, confirm]
+- text: "Our admin {{Thomas Kurian}} has resigned. {{Nandini Rao}} should become the new owner of the organization."
+  keep: [admin, owner, organization]
+- text: "I get 'invalid credentials'. username {{kavya.s@example.in}}, pwd: {{Monsoon#77}}"
+  keep: [invalid credentials]
+- text: "Send it to paytm {{9123456780@paytm}}. Order 77120 dated 2026-12-14."
+  keep: ["77120", 2026-12-14]
+- text: "When I press Ctrl+K in Firefox 128 on Windows 11, nothing happens. In Chrome it works."
+  keep: [Ctrl+K, Firefox 128, Windows 11, Chrome]
+- text: "Bhai notification sound band nahi ho raha, Redmi Note 13. Call me {{98 1122 3344}} {{Imran}}"
+  keep: [notification sound, Redmi Note 13]
+- text: "We moved from Mattermost to Zulip. Where do I set the Topic resolved notice for the channel design-review?"
+  keep: [Mattermost, Zulip, Topic resolved, design-review]
+- text: "Hello, this is {{Dr. Fatima Sheikh}}'s assistant. The doctor wants the desktop app in Tamil. Yours, {{Joseph D'Souza}}"
+  keep: [desktop app, Tamil]
+- text: "Neft from a/c {{0012 3456 7890 12}} SBI, ifsc {{SBIN0004567}}, amount Rs 24,500 on 5th December."
+  keep: ["24,500", 5th December]
+- text: "my son {{Aarav}} is 14, can he use the chat of his school? {{sunita}}"
+  keep: ["14", school]
+- text: "Please call {{Shri Venkateswara Reddy}} at {{040 2345 6781}} before 6 pm. Webhook returns HTTP 502."
+  keep: [6 pm, Webhook, HTTP 502]
+- text: "the bot token of our Jenkins bot is visible in #general, how do I make a new one? {{Harpreet Kaur Gill}}, IT"
+  keep: [bot token, Jenkins, "#general"]
+- text: "Passport {{M8123456}} copy was uploaded in the wrong channel by {{Sneha}}. Can you delete the file for ever?"
+  keep: [Passport, channel, delete, file]
+- text: "Does Jitsi Meet work with 50 people? Zoom costs us $149 each month."
+  keep: [Jitsi Meet, 50 people, Zoom, "$149"]
+- text: "{{Ravi}} and {{Deepika Iyer}} do not see the private channel Payroll, although both are in the group Finance."
+  keep: [private channel, Payroll, Finance]
+- text: "cvv {{739}} card ending 4412, why was I charged twice? contact: {{ritu99@example.co.in}}"
+  keep: ["4412", charged twice]

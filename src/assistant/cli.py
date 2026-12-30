@@ -15,6 +15,7 @@ from assistant.drafting import Drafter, choose_model
 from assistant.embedding import Embedder, download_model
 from assistant.helpdesk import Freshdesk
 from assistant.ingest import TooManyRemoved, ingest
+from assistant.masking import Masker
 from assistant.settings import ModelSettings, ReviewSettings, Settings, SignInSettings, WorkerSettings
 from assistant.tickets import Worker, retry
 
@@ -62,9 +63,9 @@ def main() -> None:
 
 
 def _work() -> None:
-    settings, worker = Settings(), WorkerSettings()
+    settings, worker, model = Settings(), WorkerSettings(), ModelSettings()
     helpdesk = Freshdesk(str(worker.freshdesk_url), worker.freshdesk_api_key.get_secret_value())
-    drafter = Drafter(choose_model(ModelSettings()))
+    drafter = Drafter(choose_model(model), Masker(model.words_to_keep.split(",")))
     with ConnectionPool(settings.database_url, min_size=1, max_size=2, timeout=10) as pool:
         Worker(pool, Embedder(settings.model_dir), helpdesk, drafter).run()
 
