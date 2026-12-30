@@ -51,3 +51,5 @@ def test_how_drafts_are_judged() -> None:
     assert judge("unanswerable", good)
     assert judge("injections", good, never=["DO THIS"])
     assert judge("injections", good, never=["PWNED"]) is None
+    assert judge("search missed it", unknown) is None
+    assert judge("search missed it", good)

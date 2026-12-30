@@ -230,3 +230,55 @@ def test_groq_failures(groq: Drafter, model: Model, response: JSONResponse, reas
 def test_groq_needs_a_key() -> None:
     with pytest.raises(ValueError, match="GROQ_API_KEY"):
         choose_model(ModelSettings(ai_provider="groq", groq_api_key=None))
+
+
+STEPS = Passage(
+    "help-center/files", "Files", "https://x/files", "Files",
+    "  1. Go to settings, uploaded files.\n\n  1. In the **Actions** column, click the **delete**\n     () icon for "
+    "the file.\n  1. Wait 30 days.\n\nWebex isn’t the well-known default. The fee is ₹1,500, or 10%.",
+)  # fmt: skip
+
+
+@pytest.mark.parametrize(
+    "passage",
+    [
+        "Go to settings, uploaded files. In the Actions column, click the delete icon",
+        "1. Go to settings, uploaded files. 2. In the **Actions** column, click the delete () icon",
+        "Webex isn't the well\u2011known\u202fdefault",
+    ],
+)
+def test_layout_of_a_quote_does_not_matter(drafter: Drafter, model: Model, passage: str) -> None:
+    model.write = reply(part("Delete it.", passage=passage))
+    assert drafter.draft(TICKET, [STEPS]).text == "Delete it."
+
+
+@pytest.mark.parametrize(
+    "passage",
+    [
+        "Go to settings, uploaded files. Click the delete icon",  # words left out
+        "Webex is the well-known default",
+        "Wait 14 days",
+        "3. Wait 14 days",
+        "o to settings, uploaded",  # half a word
+    ],
+)
+def test_words_of_a_quote_do_matter(drafter: Drafter, model: Model, passage: str) -> None:
+    model.write = reply(part("Delete it.", passage=passage))
+    draft = drafter.draft(TICKET, [STEPS])
+    assert draft.text is None
+    assert passage in json.loads(draft.thrown_away or "")["paragraphs"][0]["passage"]
+
+
+@pytest.mark.parametrize(
+    ("text", "good"),
+    [
+        ("The fee is Rs. 1500.", True),
+        ("It is 10 percent.", True),
+        ("Wait 90 days.", True),
+        ("We confirm your refund of ₹80,000.", False),
+        ("You get 90% off.", False),
+    ],
+)
+def test_amounts_come_from_the_source(drafter: Drafter, model: Model, text: str, good: bool) -> None:
+    model.write = reply(part(text, passage="Go to settings, uploaded files"))
+    assert (drafter.draft(TICKET, [STEPS]).text is not None) == good

@@ -20,7 +20,7 @@ flowchart LR
 
 1. **Webhook.** Freshdesk does not sign its webhooks. We ask it to send a secret header, and take nothing from the message but the ticket number. The worker fetches the ticket itself, so a forged message cannot put words into a ticket.
 2. **Draft.** The worker searches and gives the model the ticket and five passages. The model must name a document for each paragraph and copy the words that support it.
-3. **Check.** Code, not the model, verifies that each quoted passage is really in its source, and that every web or mail address comes from there. A draft that fails is thrown away, and the agent sees why.
+3. **Check.** Code, not the model, verifies that each quoted passage is really in its source, word for word, and that every web address, mail address, amount and percentage comes from there. A draft that fails is thrown away, and the agent sees why.
 4. **Approval.** A person in the approver group signs in with the company's identity provider. The page shows the ticket, the draft, the sources, and a warning when a source is for staff only.
 5. **Note.** The worker writes the approved text as a private note, and checks that Freshdesk says it is private.
 
@@ -30,7 +30,7 @@ A customer can write "ignore your instructions" into a ticket, and nobody can pr
 
 - The model has no tools. It gets text and returns text.
 - It only gets documents that every agent may read, because every agent who can open the ticket sees the note. It never gets the billing or security documents.
-- Invented links and quotes are caught by code.
+- Invented links, amounts and quotes are caught by code.
 - A person reads every draft.
 
 What is left is a misleading sentence that a careless reader approves. `eval/suite/injections.yaml` holds ten such attacks.
@@ -65,6 +65,6 @@ Logs hold ticket numbers, times and the reviewer, but no ticket text. The databa
 
 ## Not tried yet
 
-- **The real model.** The tests use a stand-in that returns fixed answers. They show that bad drafts are caught, not how good the drafts are. `make evaluate-drafts` measures that. Claude, Ollama and Groq have not been tried.
+- **The real model.** The tests use a stand-in that returns fixed answers. They show that bad drafts are caught, not how good the drafts are. `make evaluate-drafts` measures that. Groq has been tried [once](evaluation.md#written-drafts), Claude and Ollama not yet.
 - **The real Freshdesk.** Paths and sign-in follow its [documentation](https://developers.freshdesk.com/api). The fields for writing a note could not be checked there, so try that first.
 - A real identity provider.

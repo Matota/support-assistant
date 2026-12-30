@@ -8,6 +8,7 @@ checked by code here, and then read by a person.
 import json
 import re
 import time
+import unicodedata
 from collections.abc import Sequence
 from dataclasses import dataclass
 
@@ -74,6 +75,7 @@ class Draft:
     model: str | None = None
     input_tokens: int = 0
     output_tokens: int = 0
+    thrown_away: str | None = None  # what the model wrote, to find out why. Not stored with the ticket.
 
 
 class DraftingFailed(Exception):
@@ -267,7 +269,7 @@ class Drafter:
         if not reply.answered or not reply.paragraphs:
             return Draft(None, reply.missing or "The documents do not answer this.", [], *used)
         if problem := find_problem(reply, passages):
-            return Draft(None, f"A draft was written and thrown away, because {problem}.", [], *used)
+            return Draft(None, f"A draft was written and thrown away, because {problem}.", [], *used, answer.text)
         sources = [
             Source(p.title, p.url, is_public(p), paragraph.passage)
             for paragraph in reply.paragraphs
@@ -295,14 +297,35 @@ def find_problem(reply: Reply, passages: Sequence[Passage]) -> str | None:
         if not 1 <= paragraph.document <= len(passages):
             return "it named a source that does not exist"
         source = passages[paragraph.document - 1]
-        if len(paragraph.passage.split()) < 3 or _plain(paragraph.passage) not in _plain(source.body):
+        if not _quoted(paragraph.passage, source.body):
             return "a quoted passage is not in its source"
         if _addresses(paragraph.text) - _addresses(f"{source.url} {source.body}"):
             return "it held an address that is not in its source"
+        if _amounts(paragraph.text) - _amounts(source.body):
+            return "it held an amount that is not in its source"
     return None
 
 
-def _plain(text: str) -> str:
-    """Without the differences that do not matter: case, spaces, Markdown and curly quotes."""
-    text = text.translate(str.maketrans("’‘“”", "''\"\"", "*`_\\"))
-    return re.sub(r"\s+", " ", text).strip().casefold()
+_AMOUNT = re.compile(
+    r"(?:[₹$€£]|\b(?:rs\.?|inr|usd|eur|gbp))\s*(\d[\d.,]*)|(\d[\d.,]*)\s*(?:%|(?:percent|rupees|dollars|euros|pounds)\b)",
+    re.IGNORECASE,
+)
+
+
+def _amounts(text: str) -> set[str]:
+    """Money and percentages, as digits only."""
+    return {re.sub(r"\D", "", before or after) for before, after in _AMOUNT.findall(text)}
+
+
+def _quoted(passage: str, source: str) -> bool:
+    """Whether the source has these words in this order. Layout does not count: spaces, punctuation, and the
+    numbers of steps, because in many articles every step is number 1 and a model numbers them properly."""
+    source = re.sub(r"^\s*\d{1,2}[.)]\s", " ", source, flags=re.MULTILINE)
+    # Taken out more freely here than in the source, so a changed number can only make the quote fail.
+    passage = re.sub(r"(?:^|(?<=\s))\d{1,2}[.)]\s+(?=\W*[A-Z])", " ", passage)
+    words = _words(passage)
+    return len(words) >= 3 and f" {' '.join(words)} " in f" {' '.join(_words(source))} "
+
+
+def _words(text: str) -> list[str]:
+    return re.findall(r"\w+", unicodedata.normalize("NFKC", text).replace("_", " ").casefold())
