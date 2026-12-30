@@ -5,6 +5,7 @@ run by itself:
 
     ANTHROPIC_API_KEY=... make evaluate-drafts
     AI_PROVIDER=ollama make evaluate-drafts
+    AI_PROVIDER=groq GROQ_API_KEY=... make evaluate-drafts
 
 The drafts are written to results/drafts.jsonl, so that a person can read them.
 """
@@ -77,7 +78,7 @@ def all_cases(embedder: Embedder) -> Iterator[Case]:
 
 def main() -> None:
     settings = ModelSettings()
-    local = settings.ai_provider == "ollama"
+    free = settings.ai_provider != "claude"
     try:
         drafter = Drafter(choose_model(settings))
     except ValueError as error:
@@ -96,8 +97,8 @@ def main() -> None:
             seconds.append(time.monotonic() - start)
             print(f"{len(seconds)} of {len(todo)}, {seconds[-1]:.0f} s", file=sys.stderr)
 
-    # One laptop writes one draft at a time.
-    with ThreadPoolExecutor(1 if local else 4) as pool:
+    # One laptop writes one draft at a time, and Groq limits the tokens for a minute.
+    with ThreadPoolExecutor(1 if free else 4) as pool:
         drafts = list(pool.map(write, todo))
 
     RESULTS.parent.mkdir(exist_ok=True)
@@ -125,7 +126,9 @@ def main() -> None:
     seconds.sort()
     slow = seconds[int(len(seconds) * 0.95)]
     print(f"\n{failed} without any result. Half took up to {seconds[len(seconds) // 2]:.0f} s, 95% up to {slow:.0f} s.")
-    print("Free, on your own machine." if local else f"About ${dollars:.2f} in all.")
+    if settings.ai_provider == "groq":
+        print("The times include waiting for Groq's limit for a minute.")
+    print("Free." if free else f"About ${dollars:.2f} in all.")
     print(f"Read the drafts in {RESULTS}.")
     print("\n| Kind | Case | Problem |\n|---|---|---|")
     for row in problems:

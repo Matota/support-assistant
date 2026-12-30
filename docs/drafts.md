@@ -42,7 +42,7 @@ What is left is a misleading sentence that a careless reader approves. `eval/sui
 | A fixed order of steps | An agent that chooses its steps | Every ticket needs the same steps. Easy to test, and nothing to talk the model into. | It cannot look for more when the first search fails |
 | States in Postgres and plain code | LangGraph | Four states and one pause for a person fit in one table. LangGraph would bring its own storage of the same facts. | Look again if the steps begin to branch |
 | Postgres as the queue | SQS or Redis | A customer has one system less to run, and queue and draft cannot disagree. | Not for thousands of tickets a minute |
-| Claude or Ollama, a few lines each | LiteLLM | Two ways to call a model are little code. Ollama is free and keeps tickets inside the company, but expect weaker drafts. Both get the same checks. | Comes back in week 12, with switching between models |
+| Claude, Ollama or Groq, a few lines each | LiteLLM | Three ways to call a model are little code. Ollama is free and keeps tickets inside the company, and Groq is free for a few drafts a day, but expect weaker drafts. All get the same checks. | Comes back in week 12, with switching between models |
 | Quoted passages, checked by code | Trust in the model's sources | A false source is worse than none. | Some good drafts are thrown away |
 
 ## When something fails
@@ -59,12 +59,12 @@ A ticket that was given up is under *Stuck* on the page. After fixing the cause:
 
 ## Privacy
 
-**Personal data is not masked yet.** That is week 10. Until then, use invented tickets only, because the text goes to the AI provider. With Ollama it stays on your own machine. The default model, Claude Opus 5.6, requires that the provider keeps data for 30 days. A customer who does not accept that needs another model, set with `AI_MODEL`.
+**Personal data is not masked yet.** That is week 10. Until then, use invented tickets only, because the text goes to the AI provider. With Ollama it stays on your own machine. Groq is in the United States. It [keeps no requests by default](https://console.groq.com/docs/your-data), but may log some for up to 30 days to find errors or abuse, unless you switch that off. The default model, Claude Opus 5.6, requires that the provider keeps data for 30 days. A customer who does not accept that needs another model, set with `AI_MODEL`.
 
 Logs hold ticket numbers, times and the reviewer, but no ticket text. The database holds tickets and drafts, and nothing deletes them yet.
 
 ## Not tried yet
 
-- **The real model.** The tests use a stand-in that returns fixed answers. They show that bad drafts are caught, not how good the drafts are. `make evaluate-drafts` measures that. Neither Claude nor Ollama has been tried.
+- **The real model.** The tests use a stand-in that returns fixed answers. They show that bad drafts are caught, not how good the drafts are. `make evaluate-drafts` measures that. Claude, Ollama and Groq have not been tried.
 - **The real Freshdesk.** Paths and sign-in follow its [documentation](https://developers.freshdesk.com/api). The fields for writing a note could not be checked there, so try that first.
 - A real identity provider.

@@ -171,6 +171,19 @@ def create_app(provider: Provider, desk: Desk, model: Model) -> FastAPI:
             "usage": {"input_tokens": 1000, "output_tokens": 100},
         }
 
+    @app.post("/chat/completions")
+    def completions(body: Json) -> Any:
+        """The same model, as Groq would offer it."""
+        model.requests.append(body)
+        reply = model.write(json.loads(body["messages"][-1]["content"]))
+        if isinstance(reply, Response):
+            return reply
+        return {
+            "model": "stand-in",
+            "choices": [{"message": {"role": "assistant", "content": json.dumps(reply)}, "finish_reason": "stop"}],
+            "usage": {"prompt_tokens": 1000, "completion_tokens": 100},
+        }
+
     @app.post("/api/chat")
     def chat(body: Json) -> Any:
         """The same model, as Ollama would offer it."""

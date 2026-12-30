@@ -7,6 +7,7 @@ checked by code here, and then read by a person.
 
 import json
 import re
+import time
 from collections.abc import Sequence
 from dataclasses import dataclass
 
@@ -167,11 +168,71 @@ class Ollama:
             raise DraftingFailed(f"Ollama's answer was not understood (HTTP {response.status_code})") from error
 
 
-def choose_model(settings: ModelSettings) -> Claude | Ollama:
+class Groq:
+    """Open models on Groq's servers. The free plan allows few tokens a minute, so this waits when told to."""
+
+    # Together less than the worker's ten minutes for a ticket.
+    TRIES, LONGEST_WAIT, TIMEOUT = 5, 60, 45
+
+    def __init__(self, api_key: str, model: str, base_url: str) -> None:
+        headers = {"Authorization": f"Bearer {api_key}"}
+        self._http = httpx2.Client(base_url=base_url, headers=headers, timeout=self.TIMEOUT)
+        self._model = model
+
+    def ask(self, material: str) -> Answer:
+        request = {
+            "model": self._model,
+            "messages": [{"role": "system", "content": INSTRUCTIONS}, {"role": "user", "content": material}],
+            "response_format": {
+                "type": "json_schema",
+                "json_schema": {"name": "reply", "strict": True, "schema": anthropic.transform_schema(Reply)},
+            },
+            # Low, because the free plan's tokens for a day are just enough for the 60 test drafts.
+            "reasoning_effort": "low",
+            "max_completion_tokens": 2000,
+        }
+        response = self._post(request)
+        try:
+            body = response.json()
+            if response.is_error:
+                raise DraftingFailed(f"Groq refused: {str(body['error']['message'])[:200]}")
+            [choice] = body["choices"]
+            if choice["finish_reason"] != "stop":
+                raise DraftingFailed(f"the model stopped early: {choice['finish_reason']}")
+            used = body["usage"]
+            return Answer(choice["message"]["content"], body["model"], used["prompt_tokens"], used["completion_tokens"])
+        except (ValueError, KeyError, TypeError) as error:
+            raise DraftingFailed(f"Groq's answer was not understood (HTTP {response.status_code})") from error
+
+    def _post(self, request: dict[str, object]) -> httpx2.Response:
+        for attempt in range(1, self.TRIES + 1):
+            try:
+                response = self._http.post("chat/completions", json=request)
+            except httpx2.HTTPError as error:
+                raise DraftingFailed(f"Groq did not answer: {type(error).__name__}") from error
+            wait = response.headers.get("retry-after", "")
+            if response.status_code != 429 or attempt == self.TRIES or not re.fullmatch(r"[0-9.]+", wait):
+                break
+            # A longer wait means that the limit for the day is reached.
+            if float(wait) > self.LONGEST_WAIT:
+                break
+            time.sleep(float(wait))
+        return response
+
+
+def choose_model(settings: ModelSettings) -> Claude | Ollama | Groq:
+    if settings.ai_provider == "groq":
+        if settings.groq_api_key is None:
+            raise ValueError("Set GROQ_API_KEY. You get one for free at https://console.groq.com/keys")
+        return Groq(
+            settings.groq_api_key.get_secret_value(),
+            settings.ai_model or "openai/gpt-oss-120b",
+            settings.ai_base_url or "https://api.groq.com/openai/v1",
+        )
     if settings.ai_provider == "ollama":
         return Ollama(settings.ai_model or "qwen3.5:9b", settings.ai_base_url or "http://localhost:11434")
     if settings.anthropic_api_key is None:
-        raise ValueError("Set ANTHROPIC_API_KEY, or AI_PROVIDER=ollama for a model on your own machine.")
+        raise ValueError("Set ANTHROPIC_API_KEY. Or choose a free model with AI_PROVIDER=ollama or AI_PROVIDER=groq.")
     return Claude(
         settings.anthropic_api_key.get_secret_value(),
         settings.ai_model or "claude-opus-5-6",
@@ -180,7 +241,7 @@ def choose_model(settings: ModelSettings) -> Claude | Ollama:
 
 
 class Drafter:
-    def __init__(self, model: Claude | Ollama) -> None:
+    def __init__(self, model: Claude | Ollama | Groq) -> None:
         self._model = model
 
     def draft(self, ticket: Ticket, passages: Sequence[Passage]) -> Draft:

@@ -45,8 +45,9 @@ class WorkerSettings(BaseSettings):
 class ModelSettings(BaseSettings):
     model_config = SettingsConfigDict(env_ignore_empty=True)
 
-    ai_provider: Literal["claude", "ollama"] = "claude"
+    ai_provider: Literal["claude", "ollama", "groq"] = "claude"
     anthropic_api_key: SecretStr | None = None  # only for Claude
+    groq_api_key: SecretStr | None = None  # only for Groq
     # Without these, the provider's usual model and address.
     ai_model: str | None = None
     ai_base_url: str | None = None

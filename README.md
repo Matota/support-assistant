@@ -23,7 +23,7 @@ make ask GROUP=billing  Q="customer asks for his money back"
 make down      # stops, and deletes the data
 ```
 
-The stand-in for the AI model only repeats a sentence. For real drafts, there are two ways:
+The stand-in for the AI model only repeats a sentence. For real drafts, there are three ways:
 
 ```sh
 # Claude: better drafts, costs money
@@ -32,9 +32,14 @@ AI_BASE_URL=https://api.anthropic.com ANTHROPIC_API_KEY=... make up
 # Ollama: free, and the ticket stays on your machine
 ollama pull qwen3.5:9b
 AI_PROVIDER=ollama AI_BASE_URL=http://host.docker.internal:11434 make up
+
+# Groq: free and fast, with a key from https://console.groq.com/keys
+AI_PROVIDER=groq AI_BASE_URL=https://api.groq.com/openai/v1 GROQ_API_KEY=... make up
 ```
 
 Ollama must be version 0.31.2 or later. `qwen3.5:9b` is a 6.6 GB download and needs 16 GB of memory. With 8 GB, use `qwen3.5:4b` (3.3 GB) and add `AI_MODEL=qwen3.5:4b`. Leave out models that end in `-mlx`, which can ignore the form of the answer, and in `cloud`, which send the ticket to Ollama's servers.
+
+Groq's free plan allows [100 drafts, or 200,000 tokens, a day](https://console.groq.com/docs/rate-limits), and 8,000 tokens a minute (December 2026). That should be enough for one run of the 60 test drafts a day, but not for a real support team.
 
 The second `make ask` finds the refund policy and the first does not, because only the billing group may read it.
 
@@ -48,6 +53,7 @@ make check test
 make evaluate  # 60 test questions, fails when quality drops
 make compare   # the search comparison
 AI_PROVIDER=ollama make evaluate-drafts     # a model on your machine writes 60 drafts
+AI_PROVIDER=groq GROQ_API_KEY=... make evaluate-drafts  # the same with Groq, once a day
 ANTHROPIC_API_KEY=... make evaluate-drafts  # the same with Claude, which costs money
 ```
 
@@ -64,9 +70,9 @@ ANTHROPIC_API_KEY=... make evaluate-drafts  # the same with Claude, which costs 
 | `APPROVER_GROUP` | Who may read tickets and approve drafts |
 | `WEBHOOK_SECRET` | At least 32 random characters, the same as in Freshdesk |
 | `FRESHDESK_URL`, `FRESHDESK_API_KEY` | The helpdesk (worker only) |
-| `AI_PROVIDER` | Who writes the drafts (worker only): `claude` by default, or `ollama` |
-| `ANTHROPIC_API_KEY` | Only for Claude |
-| `AI_MODEL`, `AI_BASE_URL` | By default `claude-opus-5-6` or `qwen3.5:9b`, at the provider's usual address |
+| `AI_PROVIDER` | Who writes the drafts (worker only): `claude` by default, `ollama` or `groq` |
+| `ANTHROPIC_API_KEY`, `GROQ_API_KEY` | Only the one for the provider |
+| `AI_MODEL`, `AI_BASE_URL` | By default `claude-opus-5-6`, `qwen3.5:9b` or `openai/gpt-oss-120b`, at the provider's usual address |
 | `MODEL_DIR` | The search model, already set in the image |
 
 ## Not built yet

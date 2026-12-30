@@ -4,8 +4,9 @@ from typing import Any
 
 import pytest
 from fastapi.responses import JSONResponse
+from pydantic import SecretStr
 
-from assistant.drafting import Claude, Drafter, DraftingFailed, Ollama, choose_model
+from assistant.drafting import Claude, Drafter, DraftingFailed, Groq, Ollama, choose_model
 from assistant.helpdesk import Ticket
 from assistant.search import Passage
 from assistant.settings import ModelSettings
@@ -183,3 +184,49 @@ def test_ollama_is_not_running() -> None:
 def test_claude_needs_a_key() -> None:
     with pytest.raises(ValueError, match="AI_PROVIDER=ollama"):
         choose_model(ModelSettings(anthropic_api_key=None))
+
+
+@pytest.fixture
+def groq(standins: str) -> Drafter:
+    return Drafter(choose_model(ModelSettings(ai_provider="groq", groq_api_key=SecretStr("key"), ai_base_url=standins)))
+
+
+def limit(seconds: str) -> JSONResponse:
+    return JSONResponse({"error": {"message": "Rate limit reached"}}, 429, {"retry-after": seconds})
+
+
+def test_groq_drafts_and_waits_for_the_limit(groq: Drafter, model: Model) -> None:
+    answers = [limit("0.1"), limit("0.1"), reply(part("Pick a sound."))(None)]
+    model.write = lambda _: answers.pop(0)
+    draft = groq.draft(TICKET, [HELP])
+    assert (draft.text, draft.model, draft.input_tokens, draft.output_tokens) == (
+        "Pick a sound.",
+        "stand-in",
+        1000,
+        100,
+    )
+    schema = model.requests[0]["response_format"]["json_schema"]
+    assert schema["strict"] is True
+    assert schema["schema"]["additionalProperties"] is False
+
+
+@pytest.mark.parametrize(
+    ("response", "reason", "requests"),
+    [
+        (limit("3000"), "Rate limit reached", 1),  # the limit for a day
+        (limit("0.01"), "Rate limit reached", Groq.TRIES),
+        (JSONResponse({"error": {"message": "Invalid API Key"}}, 401), "Invalid API Key", 1),
+        (JSONResponse({"choices": [{"finish_reason": "length"}]}), "stopped early: length", 1),
+        (JSONResponse({}), "not understood", 1),
+    ],
+)
+def test_groq_failures(groq: Drafter, model: Model, response: JSONResponse, reason: str, requests: int) -> None:
+    model.write = lambda _: response
+    with pytest.raises(DraftingFailed, match=reason):
+        groq.draft(TICKET, [HELP])
+    assert len(model.requests) == requests
+
+
+def test_groq_needs_a_key() -> None:
+    with pytest.raises(ValueError, match="GROQ_API_KEY"):
+        choose_model(ModelSettings(ai_provider="groq", groq_api_key=None))
