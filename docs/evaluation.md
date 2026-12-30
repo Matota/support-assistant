@@ -45,7 +45,7 @@ It was tried with two broken versions. Without the permission filter, 9 attacks 
 
 ## What it does not show
 
-- **It tests the search, not written answers.** `make evaluate-drafts` lets the real model answer the same questions, with ten more attacks hidden in tickets and documents. It needs a key and costs money, so it does not run on every change, and it has not been run yet.
+- **It tests the search, not written answers.** `make evaluate-drafts` lets a real model answer the same questions, with ten more attacks hidden in tickets and documents. It is free but slow with Ollama, and costs money with Claude. So it does not run on every change, and it has not been run yet.
 - **The questions are invented.** Real agents may ask differently. Replace a part with real ones from the pilot, without names.
 - **The numbers are rough.** With 40 questions, a real rate of 87.5% could be anywhere from about 74% to 95%.
 - **It wears out.** Each time somebody improves the search by looking at these questions, the result gets a little too good. Add new questions now and then, and run them once before changing anything.

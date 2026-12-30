@@ -10,7 +10,7 @@ from psycopg_pool import ConnectionPool
 
 from assistant import tickets
 from assistant.documents import Document
-from assistant.drafting import Drafter
+from assistant.drafting import Claude, Drafter
 from assistant.embedding import Embedder
 from assistant.helpdesk import Freshdesk
 from assistant.ingest import ingest
@@ -29,7 +29,7 @@ def worker(database_url: str, embedder: Embedder, standins: str, connection: psy
                  "Customers without notification sound get a refund of 5000."),
     ])  # fmt: skip
     with ConnectionPool(database_url, min_size=1, max_size=2) as pool:
-        yield Worker(pool, embedder, Freshdesk(standins, FRESHDESK_KEY), Drafter("key", "m", standins))
+        yield Worker(pool, embedder, Freshdesk(standins, FRESHDESK_KEY), Drafter(Claude("key", "m", standins)))
 
 
 def row(connection: psycopg.Connection, id: int) -> dict[str, Any]:

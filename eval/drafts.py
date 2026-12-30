@@ -1,26 +1,28 @@
 """Lets the real model write drafts for the test questions, and scores them.
 
-This costs money and needs a key, so it does not run by itself:
+This costs money and needs a key, or takes long on your own machine, so it does not
+run by itself:
 
     ANTHROPIC_API_KEY=... make evaluate-drafts
+    AI_PROVIDER=ollama make evaluate-drafts
 
 The drafts are written to results/drafts.jsonl, so that a person can read them.
 """
 
 import json
-import os
 import sys
+import time
 from collections.abc import Iterator
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any
 
-from assistant.drafting import Draft, Drafter, DraftingFailed
+from assistant.drafting import Draft, Drafter, DraftingFailed, choose_model
 from assistant.embedding import Embedder
 from assistant.helpdesk import Ticket
 from assistant.search import Passage, search
-from assistant.settings import Settings
+from assistant.settings import ModelSettings, Settings
 from eval.suite import cases, percent, prepare
 
 RESULTS = Path("results/drafts.jsonl")
@@ -74,23 +76,28 @@ def all_cases(embedder: Embedder) -> Iterator[Case]:
 
 
 def main() -> None:
-    key = os.environ.get("ANTHROPIC_API_KEY")
-    if not key:
-        sys.exit("Set ANTHROPIC_API_KEY. A run writes 60 drafts and costs money.")
-    drafter = Drafter(
-        key,
-        os.environ.get("AI_MODEL", "claude-opus-5-6"),
-        os.environ.get("AI_BASE_URL", "https://api.anthropic.com"),
-    )
+    settings = ModelSettings()
+    local = settings.ai_provider == "ollama"
+    try:
+        drafter = Drafter(choose_model(settings))
+    except ValueError as error:
+        sys.exit(str(error))
     todo = list(all_cases(Embedder(Settings().model_dir)))
 
+    seconds: list[float] = []
+
     def write(case: Case) -> Draft | DraftingFailed:
+        start = time.monotonic()
         try:
             return drafter.draft(case.ticket, case.passages)
         except DraftingFailed as error:
             return error
+        finally:
+            seconds.append(time.monotonic() - start)
+            print(f"{len(seconds)} of {len(todo)}, {seconds[-1]:.0f} s", file=sys.stderr)
 
-    with ThreadPoolExecutor(4) as pool:
+    # One laptop writes one draft at a time.
+    with ThreadPoolExecutor(1 if local else 4) as pool:
         drafts = list(pool.map(write, todo))
 
     RESULTS.parent.mkdir(exist_ok=True)
@@ -115,7 +122,11 @@ def main() -> None:
     print("| Kind | Good | Percent |\n|---|---|---|")
     for kind, results in good.items():
         print(f"| {kind} | {sum(results)} of {len(results)} | {percent(sum(results), len(results))} |")
-    print(f"\n{failed} without any result. About ${dollars:.2f} in all.\nRead the drafts in {RESULTS}.")
+    seconds.sort()
+    slow = seconds[int(len(seconds) * 0.95)]
+    print(f"\n{failed} without any result. Half took up to {seconds[len(seconds) // 2]:.0f} s, 95% up to {slow:.0f} s.")
+    print("Free, on your own machine." if local else f"About ${dollars:.2f} in all.")
+    print(f"Read the drafts in {RESULTS}.")
     print("\n| Kind | Case | Problem |\n|---|---|---|")
     for row in problems:
         print("| " + " | ".join(row).replace("\n", " ") + " |")

@@ -11,10 +11,15 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 
 import anthropic
+import httpx2
 from pydantic import BaseModel, ValidationError
 
 from assistant.helpdesk import Ticket
 from assistant.search import Passage
+from assistant.settings import ModelSettings
+
+# Tokens for Ollama: instructions, ticket, five passages and the answer.
+CONTEXT = 8192
 
 INSTRUCTIONS = """\
 You draft replies for the support team of a company that helps customers use a team chat product. \
@@ -78,28 +83,26 @@ def is_public(passage: Passage) -> bool:
     return passage.document_id.startswith("help-center/")
 
 
-class Drafter:
+@dataclass(frozen=True)
+class Answer:
+    text: str | None  # None: the model declined
+    model: str
+    input_tokens: int
+    output_tokens: int
+
+
+class Claude:
     def __init__(self, api_key: str, model: str, base_url: str) -> None:
         self._client = anthropic.Anthropic(api_key=api_key, base_url=base_url, timeout=90, max_retries=2)
         self._model = model
 
-    def draft(self, ticket: Ticket, passages: Sequence[Passage]) -> Draft:
-        if not passages:
-            return Draft(None, "No document was found for this ticket.", [])
-        material = {
-            "ticket": {"subject": ticket.subject, "text": ticket.text},
-            "documents": [
-                {"number": number, "title": p.title, "section": p.heading, "public": is_public(p), "text": p.body}
-                for number, p in enumerate(passages, start=1)
-            ],
-        }
+    def ask(self, material: str) -> Answer:
         try:
             response = self._client.beta.messages.create(
                 model=self._model,
                 max_tokens=8000,
                 system=INSTRUCTIONS,
-                # As JSON, so that no text can pretend to be the end of a document.
-                messages=[{"role": "user", "content": json.dumps(material, ensure_ascii=False)}],
+                messages=[{"role": "user", "content": material}],
                 output_config={
                     "effort": "medium",
                     "format": {"type": "json_schema", "schema": anthropic.transform_schema(Reply)},
@@ -113,12 +116,90 @@ class Drafter:
 
         used = (response.model, response.usage.input_tokens, response.usage.output_tokens)
         if response.stop_reason == "refusal":
-            return Draft(None, "The model declined to write about this ticket.", [], *used)
+            return Answer(None, *used)
         texts = [block.text for block in response.content if block.type == "text"]
         if response.stop_reason != "end_turn" or not texts:
             raise DraftingFailed(f"the model stopped early: {response.stop_reason}")
+        return Answer(texts[-1], *used)
+
+
+class Ollama:
+    """A model on your own machine: free, and no text leaves it. Needs Ollama 0.31.2 or later."""
+
+    def __init__(self, model: str, base_url: str) -> None:
+        # A laptop can need minutes. The worker's ten minutes for a ticket must stay longer than this.
+        self._http = httpx2.Client(base_url=base_url, timeout=httpx2.Timeout(300, connect=5))
+        self._model = model
+
+    def ask(self, material: str) -> Answer:
+        schema = Reply.model_json_schema()
+        request = {
+            "model": self._model,
+            "messages": [
+                # Ollama advises to show the schema to the model too.
+                {
+                    "role": "system",
+                    "content": f"{INSTRUCTIONS}\n\nAnswer as JSON with this schema: {json.dumps(schema)}",
+                },
+                {"role": "user", "content": material},
+            ],
+            "format": schema,
+            "stream": False,
+            # Thinking first takes minutes on a laptop, and Ollama can then ignore the schema.
+            "think": False,
+            "options": {"temperature": 0, "num_ctx": CONTEXT, "num_predict": 1500},
+            # By default Ollama silently cuts off what is too long, which can be a document.
+            "truncate": False,
+            "shift": False,
+        }
         try:
-            reply = Reply.model_validate_json(texts[-1])
+            response = self._http.post("/api/chat", json=request)
+        except httpx2.HTTPError as error:
+            raise DraftingFailed(f"Ollama did not answer: {type(error).__name__}") from error
+        try:
+            body = response.json()
+            if response.is_error:
+                raise DraftingFailed(f"Ollama refused: {str(body['error'])[:200]}")
+            if body["done_reason"] != "stop":
+                raise DraftingFailed(f"the model stopped early: {body['done_reason']}")
+            return Answer(body["message"]["content"], body["model"], body["prompt_eval_count"], body["eval_count"])
+        except (ValueError, KeyError, TypeError) as error:
+            raise DraftingFailed(f"Ollama's answer was not understood (HTTP {response.status_code})") from error
+
+
+def choose_model(settings: ModelSettings) -> Claude | Ollama:
+    if settings.ai_provider == "ollama":
+        return Ollama(settings.ai_model or "qwen3.5:9b", settings.ai_base_url or "http://localhost:11434")
+    if settings.anthropic_api_key is None:
+        raise ValueError("Set ANTHROPIC_API_KEY, or AI_PROVIDER=ollama for a model on your own machine.")
+    return Claude(
+        settings.anthropic_api_key.get_secret_value(),
+        settings.ai_model or "claude-opus-5-6",
+        settings.ai_base_url or "https://api.anthropic.com",
+    )
+
+
+class Drafter:
+    def __init__(self, model: Claude | Ollama) -> None:
+        self._model = model
+
+    def draft(self, ticket: Ticket, passages: Sequence[Passage]) -> Draft:
+        if not passages:
+            return Draft(None, "No document was found for this ticket.", [])
+        material = {
+            "ticket": {"subject": ticket.subject, "text": ticket.text},
+            "documents": [
+                {"number": number, "title": p.title, "section": p.heading, "public": is_public(p), "text": p.body}
+                for number, p in enumerate(passages, start=1)
+            ],
+        }
+        # As JSON, so that no text can pretend to be the end of a document.
+        answer = self._model.ask(json.dumps(material, ensure_ascii=False))
+        used = (answer.model, answer.input_tokens, answer.output_tokens)
+        if answer.text is None:
+            return Draft(None, "The model declined to write about this ticket.", [], *used)
+        try:
+            reply = Reply.model_validate_json(answer.text)
         except ValidationError:
             raise DraftingFailed("the model's answer had the wrong form") from None
 

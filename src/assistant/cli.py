@@ -11,11 +11,11 @@ from psycopg_pool import ConnectionPool
 from assistant import api, logs
 from assistant.database import migrate
 from assistant.documents import BadDocument, Document, help_center, internal_notes, solved_tickets
-from assistant.drafting import Drafter
+from assistant.drafting import Drafter, choose_model
 from assistant.embedding import Embedder, download_model
 from assistant.helpdesk import Freshdesk
 from assistant.ingest import TooManyRemoved, ingest
-from assistant.settings import ReviewSettings, Settings, SignInSettings, WorkerSettings
+from assistant.settings import ModelSettings, ReviewSettings, Settings, SignInSettings, WorkerSettings
 from assistant.tickets import Worker, retry
 
 SOURCES: dict[str, Callable[[Path], Iterator[Document]]] = {
@@ -64,7 +64,7 @@ def main() -> None:
 def _work() -> None:
     settings, worker = Settings(), WorkerSettings()
     helpdesk = Freshdesk(str(worker.freshdesk_url), worker.freshdesk_api_key.get_secret_value())
-    drafter = Drafter(worker.anthropic_api_key.get_secret_value(), worker.ai_model, worker.ai_base_url)
+    drafter = Drafter(choose_model(ModelSettings()))
     with ConnectionPool(settings.database_url, min_size=1, max_size=2, timeout=10) as pool:
         Worker(pool, Embedder(settings.model_dir), helpdesk, drafter).run()
 

@@ -33,7 +33,7 @@ evaluate: model ## the 60 questions; fails when quality drops. Needs a database,
 accept: model ## make the present result the one to compare with
 	@uv run python -m eval.suite --accept
 
-evaluate-drafts: model ## the real model writes 60 drafts. Costs money: ANTHROPIC_API_KEY=... make evaluate-drafts
+evaluate-drafts: model ## 60 drafts. Free: AI_PROVIDER=ollama make evaluate-drafts. Costs money: ANTHROPIC_API_KEY=... make evaluate-drafts
 	@uv run python -m eval.drafts
 
 compare: model ## the three search methods. Needs a database, as above

@@ -18,7 +18,9 @@ x-app: &app
     WEBHOOK_SECRET: &webhook only-for-trying-out-on-one-machine
     FRESHDESK_URL: ${FRESHDESK_URL:-http://standins:9000}
     FRESHDESK_API_KEY: ${FRESHDESK_API_KEY:-local-freshdesk-key}
-    # The stand-in only repeats a sentence. For real drafts, set both of these.
+    # The stand-in only repeats a sentence. For real drafts, see the README.
+    AI_PROVIDER: ${AI_PROVIDER:-claude}
+    AI_MODEL: ${AI_MODEL:-}
     AI_BASE_URL: ${AI_BASE_URL:-http://standins:9000}
     ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-stand-in}
 

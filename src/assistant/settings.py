@@ -1,7 +1,8 @@
 from pathlib import Path
+from typing import Literal
 
 from pydantic import Field, HttpUrl, SecretStr
-from pydantic_settings import BaseSettings
+from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
@@ -39,6 +40,13 @@ class ReviewSettings(BaseSettings):
 class WorkerSettings(BaseSettings):
     freshdesk_url: HttpUrl  # such as https://example.freshdesk.com
     freshdesk_api_key: SecretStr
-    anthropic_api_key: SecretStr
-    ai_model: str = "claude-opus-5-6"
-    ai_base_url: str = "https://api.anthropic.com"
+
+
+class ModelSettings(BaseSettings):
+    model_config = SettingsConfigDict(env_ignore_empty=True)
+
+    ai_provider: Literal["claude", "ollama"] = "claude"
+    anthropic_api_key: SecretStr | None = None  # only for Claude
+    # Without these, the provider's usual model and address.
+    ai_model: str | None = None
+    ai_base_url: str | None = None

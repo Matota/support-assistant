@@ -5,9 +5,10 @@ from typing import Any
 import pytest
 from fastapi.responses import JSONResponse
 
-from assistant.drafting import Drafter, DraftingFailed
+from assistant.drafting import Claude, Drafter, DraftingFailed, Ollama, choose_model
 from assistant.helpdesk import Ticket
 from assistant.search import Passage
+from assistant.settings import ModelSettings
 from dev.standins import Model
 
 TICKET = Ticket(7, "No sound", "I hear nothing.")
@@ -28,7 +29,7 @@ def reply(*parts: dict[str, Any], missing: str = "") -> Callable[[Any], dict[str
 
 @pytest.fixture
 def drafter(standins: str) -> Drafter:
-    return Drafter("key", "a-model", standins)
+    return Drafter(Claude("key", "a-model", standins))
 
 
 def test_good_draft_keeps_its_sources(drafter: Drafter, model: Model) -> None:
@@ -123,3 +124,62 @@ def test_model_error(drafter: Drafter, model: Model) -> None:
     model.write = lambda _: JSONResponse({"type": "error", "error": {"type": "authentication_error"}}, 401)
     with pytest.raises(DraftingFailed, match="AuthenticationError"):
         drafter.draft(TICKET, [HELP])
+
+
+@pytest.fixture
+def ollama(standins: str) -> Drafter:
+    return Drafter(choose_model(ModelSettings(ai_provider="ollama", ai_base_url=standins)))
+
+
+def test_ollama_drafts_and_is_checked_in_the_same_way(ollama: Drafter, model: Model) -> None:
+    model.write = reply(part("Pick a sound."))
+    draft = ollama.draft(TICKET, [HELP])
+    assert (draft.text, draft.model, draft.input_tokens, draft.output_tokens) == (
+        "Pick a sound.",
+        "stand-in",
+        1000,
+        100,
+    )
+    [request] = model.requests
+    assert request["format"]["required"] == ["answered", "paragraphs", "missing"]
+    assert request["truncate"] is False
+
+    model.write = reply(part("Pick a sound.", passage="Restart the computer twice"))
+    assert "not in its source" in ollama.draft(TICKET, [HELP]).missing
+
+
+@pytest.mark.parametrize(
+    ("response", "reason"),
+    [
+        (JSONResponse({"error": "model 'x' not found"}, 404), "model 'x' not found"),
+        (JSONResponse({"message": {"content": "{"}, "done_reason": "length"}), "stopped early: length"),
+        (
+            JSONResponse(
+                {
+                    "model": "x",
+                    "message": {"content": "Paris"},
+                    "done_reason": "stop",
+                    "prompt_eval_count": 1,
+                    "eval_count": 1,
+                }
+            ),
+            "wrong form",
+        ),
+        (JSONResponse({}), "not understood"),
+        (JSONResponse(None, 502), "not understood"),
+    ],
+)
+def test_ollama_failures(ollama: Drafter, model: Model, response: JSONResponse, reason: str) -> None:
+    model.write = lambda _: response
+    with pytest.raises(DraftingFailed, match=reason):
+        ollama.draft(TICKET, [HELP])
+
+
+def test_ollama_is_not_running() -> None:
+    with pytest.raises(DraftingFailed, match="ConnectError"):
+        Drafter(Ollama("x", "http://127.0.0.1:9")).draft(TICKET, [HELP])
+
+
+def test_claude_needs_a_key() -> None:
+    with pytest.raises(ValueError, match="AI_PROVIDER=ollama"):
+        choose_model(ModelSettings(anthropic_api_key=None))
