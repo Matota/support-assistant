@@ -15,7 +15,7 @@ from psycopg_pool import ConnectionPool, PoolTimeout
 from pydantic import BaseModel, Field
 from starlette.middleware.sessions import SessionMiddleware
 
-from assistant import review, tickets
+from assistant import metrics, review, tickets
 from assistant.embedding import Embedder
 from assistant.search import search
 from assistant.settings import ReviewSettings, Settings, SignInSettings
@@ -120,7 +120,10 @@ def create_app(settings: Settings, sign_in_settings: SignInSettings, review_sett
                 "status": response.status_code if response else 500,
                 "duration_ms": round((time.monotonic() - started) * 1000),
             }
-            if fields["path"] != "/healthz":
+            # The pattern, such as /tickets/{ticket_id}, and nothing that a visitor made up.
+            route = getattr(request.scope.get("route"), "path", "other")
+            metrics.REQUESTS.labels(route, str(fields["status"])).observe(time.monotonic() - started)
+            if fields["path"] not in ("/healthz", "/readyz"):
                 log.info("request", extra={"fields": fields})
 
     @app.exception_handler(psycopg.OperationalError)

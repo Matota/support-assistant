@@ -7,6 +7,7 @@ There is also a search for agents, which finds only what each of them may read.
 - [Drafted replies](docs/drafts.md): the way of a ticket, attacks, and what happens when something fails.
 - [Personal data and attacks](docs/privacy.md): what the AI model gets to see, and what a reply can never hold.
 - [Search](docs/design.md): how it works, and what was decided against.
+- [Install it in a customer's cloud](docs/install.md) with Helm, and [what to do when an alarm goes off](docs/runbook.md)
 - [Connect Freshdesk](docs/freshdesk.md)
 - [Evaluation](docs/evaluation.md): 60 test questions that run on every change, and what still goes wrong.
 - [Search comparison](docs/search-comparison.md): keyword, vector and combined search on 70 questions.
@@ -60,6 +61,17 @@ AI_PROVIDER=groq GROQ_API_KEY=... make evaluate-drafts  # the same with Groq, on
 ANTHROPIC_API_KEY=... make evaluate-drafts  # the same with Claude, which costs money
 ```
 
+To try the installation on your own machine, with Docker, `helm` and `kubectl`:
+
+```sh
+docker build -t support-assistant:0.1.0 .
+deploy/test/cluster.sh   # an empty k3s cluster in Docker
+export KUBECONFIG=/tmp/k3s.yaml
+KEEP=1 deploy/test/install.sh
+deploy/test/alarms.sh    # sets off each alarm
+docker rm -fv support-assistant-k3s
+```
+
 ## Settings
 
 | Variable | Meaning |
@@ -81,4 +93,4 @@ ANTHROPIC_API_KEY=... make evaluate-drafts  # the same with Claude, which costs 
 
 ## Not built yet
 
-Metrics and alarms, installation with Helm. **Use invented tickets until a customer has agreed to [what is hidden and what is not](docs/privacy.md).** Documents are loaded from folders, not from a live wiki or helpdesk.
+**Use invented tickets until a customer has agreed to [what is hidden and what is not](docs/privacy.md).** Documents are loaded from folders, not from a live wiki or helpdesk.

@@ -205,4 +205,10 @@ def create_app(provider: Provider, desk: Desk, model: Model) -> FastAPI:
 
 
 if __name__ == "__main__":
-    uvicorn.run(create_app(Provider(), Desk(), Model()), host="0.0.0.0", port=9000)
+    desk, model = Desk(), Model()
+    # To set off the alarms.
+    desk.notes_are_public = os.environ.get("TROUBLE") == "public notes"
+    if os.environ.get("TROUBLE") == "bad quotes":
+        part = {"text": "Restart it.", "document": 1, "passage": "These words are in no document."}
+        model.write = lambda _: {"answered": True, "paragraphs": [part], "missing": ""}
+    uvicorn.run(create_app(Provider(), desk, model), host="0.0.0.0", port=9000)

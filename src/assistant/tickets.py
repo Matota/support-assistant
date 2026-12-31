@@ -3,6 +3,7 @@
 import html
 import json
 import logging
+import threading
 import time
 from dataclasses import asdict, dataclass
 
@@ -10,6 +11,7 @@ import psycopg
 from psycopg.rows import class_row
 from psycopg_pool import ConnectionPool
 
+from assistant import metrics
 from assistant.drafting import Drafter, DraftingFailed
 from assistant.embedding import Embedder
 from assistant.helpdesk import Freshdesk, HelpdeskError, NotePublic, TicketGone
@@ -71,16 +73,20 @@ def reject(connection: psycopg.Connection, ticket_id: int, reviewer: str, reason
 class Worker:
     def __init__(self, pool: ConnectionPool, embedder: Embedder, helpdesk: Freshdesk, drafter: Drafter) -> None:
         self._pool, self._embedder, self._helpdesk, self._drafter = pool, embedder, helpdesk, drafter
+        self._stopping = threading.Event()
+
+    def stop(self) -> None:
+        self._stopping.set()
 
     def run(self) -> None:
-        while True:
+        while not self._stopping.is_set():
             try:
                 busy = self.work_once()
             except psycopg.OperationalError as error:
                 log.error("database does not answer", extra={"fields": {"error": type(error).__name__}})
                 busy = False
             if not busy:
-                time.sleep(2)
+                self._stopping.wait(2)
 
     def work_once(self) -> bool:
         """Does the next step of one ticket. False when there is nothing to do."""
@@ -93,10 +99,13 @@ class Worker:
             fields |= self._draft(job) if job.state == "new" else self._add_note(job)
         except Exception as error:  # one bad ticket must not stop the others
             self._failed(job, error, fields)
+            result = "failed"
         else:
+            result = "done"
             log.info(
                 "step done", extra={"fields": fields | {"duration_ms": round((time.monotonic() - started) * 1000)}}
             )
+        metrics.STEPS.labels(str(fields["step"]), result).observe(time.monotonic() - started)
         return True
 
     def _take(self) -> Job | None:
@@ -121,6 +130,9 @@ class Worker:
             # will be seen by everybody who can open the ticket.
             found = search(connection, self._embedder, f"{ticket.subject}\n{ticket.text}"[:2000], groups=[])
         draft = self._drafter.draft(ticket, found.passages)
+        metrics.DRAFTS.labels("written" if draft.text else "thrown_away" if draft.thrown_away else "unknown").inc()
+        metrics.TOKENS.labels("input").inc(draft.input_tokens)
+        metrics.TOKENS.labels("output").inc(draft.output_tokens)
         with self._pool.connection() as connection:
             connection.execute(
                 """
@@ -179,6 +191,8 @@ class Worker:
                 """,
                 [reason, give_up, wait, job.id],
             )
+        if isinstance(error, NotePublic):
+            metrics.PUBLIC_NOTES.inc()
         fields |= {"error": reason, "attempt": job.attempts}
         if give_up:
             log.error("gave up on a ticket", extra={"fields": fields})

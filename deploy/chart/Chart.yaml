@@ -1,0 +1,7 @@
+apiVersion: v2
+name: support-assistant
+description: Drafts replies to support tickets from a company's own documents, for a person to approve
+type: application
+version: 0.1.0
+appVersion: "0.1.0" # the tag of the image
+kubeVersion: ">=1.30.0-0"

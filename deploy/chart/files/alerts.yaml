@@ -1,0 +1,46 @@
+{{- $ns := printf "namespace=%q" .Release.Namespace -}}
+groups:
+  - name: support-assistant
+    rules:
+      - alert: SupportAssistantPublicNote
+        expr: increase(assistant_public_notes_total{ {{- $ns -}} }[1h]) > 0
+        labels: { severity: critical }
+        annotations:
+          summary: A customer may be able to read an internal note
+          runbook_url: {{ .Values.monitoring.runbookUrl }}#a-customer-may-be-able-to-read-an-internal-note
+      - alert: SupportAssistantDown
+        expr: absent(assistant_database_up{ {{- $ns -}} } == 1)
+        for: 5m
+        labels: { severity: critical }
+        annotations:
+          summary: New tickets and the review page do not work
+          runbook_url: {{ .Values.monitoring.runbookUrl }}#new-tickets-and-the-review-page-do-not-work
+      - alert: SupportAssistantTicketsWait
+        expr: max(assistant_oldest_waiting_seconds{ {{- $ns -}} }) > {{ mul .Values.monitoring.waitingMinutes 60 }}
+        for: 2m
+        labels: { severity: critical }
+        annotations:
+          summary: The oldest ticket has waited {{ `{{ $value | humanizeDuration }}` }} for its draft or note
+          runbook_url: {{ .Values.monitoring.runbookUrl }}#tickets-wait-too-long
+      - alert: SupportAssistantTicketsStuck
+        expr: max(assistant_tickets_stuck{ {{- $ns -}} }) > 0
+        for: 5m
+        labels: { severity: warning }
+        annotations:
+          summary: {{ `"{{ $value }} tickets were given up after several tries"` }}
+          runbook_url: {{ .Values.monitoring.runbookUrl }}#tickets-are-stuck
+      - alert: SupportAssistantDraftsThrownAway
+        expr: >-
+          sum(increase(assistant_drafts_total{ {{- $ns }}, result="thrown_away"}[6h]))
+          / sum(increase(assistant_drafts_total{ {{- $ns -}} }[6h])) > 0.4
+          and sum(increase(assistant_drafts_total{ {{- $ns -}} }[6h])) >= 10
+        labels: { severity: warning }
+        annotations:
+          summary: Many drafts fail the checks, so agents get little help
+          runbook_url: {{ .Values.monitoring.runbookUrl }}#many-drafts-are-thrown-away
+      - alert: SupportAssistantTokens
+        expr: sum(increase(assistant_tokens_total{ {{- $ns -}} }[24h])) > {{ int64 .Values.monitoring.tokensPerDay }}
+        labels: { severity: warning }
+        annotations:
+          summary: More AI tokens were used in a day than planned
+          runbook_url: {{ .Values.monitoring.runbookUrl }}#more-ai-tokens-than-planned

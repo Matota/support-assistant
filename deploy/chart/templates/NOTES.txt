@@ -1,0 +1,12 @@
+Support assistant {{ .Values.image.tag | default .Chart.AppVersion }} is installed.
+
+  Review page:  {{ .Values.settings.publicUrl }}
+  Webhook:      {{ .Values.settings.publicUrl | trimSuffix "/" }}/webhooks/freshdesk
+{{- if not .Values.documents.existingClaim }}
+
+No documents are loaded, so every draft will say that nothing was found. Set documents.existingClaim.
+{{- end }}
+{{- if .Values.postgres.enabled }}
+
+The database is the small one for trying out. It has no backups.
+{{- end }}

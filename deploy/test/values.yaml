@@ -1,0 +1,17 @@
+# For the test in install.sh: stand-ins for Freshdesk, the AI model and the sign-in.
+settings:
+  publicUrl: http://localhost:8000
+  approverGroup: support
+  freshdeskUrl: http://standins:9000
+  wordsToKeep: Zulip
+  oidc:
+    issuer: https://identity.example.com
+    audience: support-assistant
+    clientId: review-page
+    keysUrl: http://standins:9000/keys
+    authorizeUrl: http://localhost:9000/authorize
+    tokenUrl: http://standins:9000/oauth/token
+  ai: { provider: claude, baseUrl: "http://standins:9000" }
+postgres: { enabled: true, storage: 1Gi }
+documents: { existingClaim: documents }
+networkPolicy: { egressPorts: [443, 5432, 9000] }

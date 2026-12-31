@@ -1,0 +1,40 @@
+# What a customer has already: a place for documents, a helpdesk, a sign-in, an AI model.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata: { name: documents }
+spec:
+  accessModes: [ReadWriteOnce]
+  resources: { requests: { storage: 100Mi } }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: standins }
+spec:
+  selector: { matchLabels: { app: standins } }
+  template:
+    metadata: { labels: { app: standins } }
+    spec:
+      containers:
+        - name: standins
+          image: support-assistant:0.1.0
+          command: [python, -m, dev.standins]
+          workingDir: /tools
+          env:
+            - { name: WEBHOOK_URL, value: "http://support-assistant-app/webhooks/freshdesk" }
+            - name: WEBHOOK_SECRET
+              valueFrom: { secretKeyRef: { name: support-assistant, key: WEBHOOK_SECRET } }
+          readinessProbe: { tcpSocket: { port: 9000 } }
+          volumeMounts:
+            - { name: tools, mountPath: /tools/dev }
+            - { name: documents, mountPath: /documents }
+      securityContext: { fsGroup: 10001 }
+      volumes:
+        - { name: tools, configMap: { name: standins } }
+        - { name: documents, persistentVolumeClaim: { claimName: documents } }
+---
+apiVersion: v1
+kind: Service
+metadata: { name: standins }
+spec:
+  selector: { app: standins }
+  ports: [{ port: 9000 }]

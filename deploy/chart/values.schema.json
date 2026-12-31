@@ -1,0 +1,47 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "properties": {
+    "secretName": { "type": "string", "minLength": 1 },
+    "settings": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "publicUrl": { "type": "string", "pattern": "^https?://", "description": "such as https://assistant.example.com" },
+        "approverGroup": { "type": "string", "minLength": 1 },
+        "freshdeskUrl": { "type": "string", "pattern": "^https?://" },
+        "wordsToKeep": { "type": "string" },
+        "oidc": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "issuer": { "type": "string", "minLength": 1 },
+            "audience": { "type": "string", "minLength": 1 },
+            "clientId": { "type": "string", "minLength": 1 },
+            "keysUrl": { "type": "string", "pattern": "^https?://" },
+            "authorizeUrl": { "type": "string", "pattern": "^https?://" },
+            "tokenUrl": { "type": "string", "pattern": "^https?://" },
+            "groupsClaim": { "type": "string", "minLength": 1 }
+          }
+        },
+        "ai": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "provider": { "enum": ["claude", "groq", "ollama"] },
+            "model": { "type": "string" },
+            "baseUrl": { "type": "string" }
+          },
+          "if": { "properties": { "provider": { "const": "ollama" } } },
+          "then": { "properties": { "baseUrl": { "pattern": "^https?://" } } }
+        }
+      }
+    },
+    "app": { "type": "object", "properties": { "replicas": { "type": "integer", "minimum": 1 } } },
+    "worker": { "type": "object", "properties": { "replicas": { "type": "integer", "minimum": 0 } } },
+    "networkPolicy": {
+      "type": "object",
+      "properties": { "egressPorts": { "type": "array", "items": { "type": "integer" } } }
+    }
+  }
+}
