@@ -1,0 +1,76 @@
+image:
+  repository: support-assistant # in the customer's own registry
+  tag: "" # by default the appVersion of this chart
+  pullPolicy: IfNotPresent
+imagePullSecrets: []
+
+# A Secret that you create yourself, so that no password is ever in a values
+# file or in Helm's history. docs/install.md lists its keys.
+secretName: support-assistant
+
+settings:
+  # Where people open the review page, such as https://assistant.example.com
+  publicUrl: ""
+  approverGroup: ""
+  freshdeskUrl: ""
+  wordsToKeep: "" # product words that look like names, with commas between
+  oidc:
+    issuer: ""
+    audience: ""
+    clientId: ""
+    keysUrl: ""
+    authorizeUrl: ""
+    tokenUrl: ""
+    groupsClaim: groups
+  ai:
+    provider: claude # or groq, or ollama
+    model: "" # by default the usual one of the provider
+    baseUrl: "" # needed for ollama, such as http://ollama.ai.svc:11434
+
+app:
+  replicas: 2
+  resources:
+    requests: { cpu: 100m, memory: 300Mi }
+    limits: { memory: 600Mi }
+
+worker:
+  replicas: 1 # several can work side by side
+  resources:
+    requests: { cpu: 250m, memory: 1Gi }
+    limits: { memory: 2Gi }
+
+ingress:
+  enabled: false
+  className: ""
+  annotations: {}
+  host: ""
+  tlsSecretName: ""
+
+# Loads the documents every night from a volume with the folders help-center,
+# notes and tickets. Leave a folder out if there is none.
+documents:
+  existingClaim: ""
+  schedule: "0 2 * * *"
+
+# Only to try it out: one copy, on one disk, without backups. For real use,
+# take the cloud's own Postgres with the vector extension.
+postgres:
+  enabled: false
+  image: pgvector/pgvector:1.0.0-pg18
+  storage: 5Gi
+
+networkPolicy:
+  enabled: true
+  # Ports that the pods may call. 443: helpdesk, AI provider and sign-in.
+  egressPorts: [443, 5432]
+
+# Needs the Prometheus operator, such as from kube-prometheus-stack.
+monitoring:
+  enabled: false
+  # The namespace of Prometheus. Only it may read the numbers.
+  namespace: monitoring
+  # Labels by which your Prometheus finds its rules and monitors.
+  labels: { release: kube-prometheus-stack }
+  runbookUrl: https://github.com/Matota/support-assistant/blob/main/docs/runbook.md
+  waitingMinutes: 15
+  tokensPerDay: 2000000

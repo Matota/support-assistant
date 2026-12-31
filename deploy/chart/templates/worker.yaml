@@ -1,0 +1,40 @@
+{{- $provider := .Values.settings.ai.provider }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "name" . }}-worker
+  labels: {{- include "labels" (list . "worker") | nindent 4 }}
+spec:
+  replicas: {{ .Values.worker.replicas }}
+  selector:
+    matchLabels: {{- include "selector" (list . "worker") | nindent 6 }}
+  template:
+    metadata:
+      labels: {{- include "labels" (list . "worker") | nindent 8 }}
+    spec:
+      {{- include "podSecurity" . | nindent 6 }}
+      # Time to finish the ticket in hand. A ticket that is cut off comes back after ten minutes.
+      terminationGracePeriodSeconds: 120
+      {{- include "migrate" . | nindent 6 }}
+      containers:
+        - name: worker
+          {{- include "image" . | nindent 10 }}
+          args: [work]
+          ports:
+            - { name: metrics, containerPort: 9090 }
+          env:
+            {{- include "secrets" (list . "DATABASE_URL" "FRESHDESK_API_KEY") | nindent 12 }}
+            {{- if eq $provider "claude" }}
+            {{- include "secrets" (list . "ANTHROPIC_API_KEY") | nindent 12 }}
+            {{- else if eq $provider "groq" }}
+            {{- include "secrets" (list . "GROQ_API_KEY") | nindent 12 }}
+            {{- end }}
+            - { name: FRESHDESK_URL, value: {{ .Values.settings.freshdeskUrl | quote }} }
+            - { name: WORDS_TO_KEEP, value: {{ .Values.settings.wordsToKeep | quote }} }
+            - { name: AI_PROVIDER, value: {{ $provider | quote }} }
+            - { name: AI_MODEL, value: {{ .Values.settings.ai.model | quote }} }
+            - { name: AI_BASE_URL, value: {{ .Values.settings.ai.baseUrl | quote }} }
+          readinessProbe: # the port opens when the models are loaded
+            tcpSocket: { port: metrics }
+          resources: {{- toYaml .Values.worker.resources | nindent 12 }}
+          {{- include "containerSecurity" . | nindent 10 }}

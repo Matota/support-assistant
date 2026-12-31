@@ -1,5 +1,6 @@
 import argparse
 import logging
+import signal
 import sys
 from collections.abc import Callable, Iterator
 from pathlib import Path
@@ -8,7 +9,7 @@ import psycopg
 import uvicorn
 from psycopg_pool import ConnectionPool
 
-from assistant import api, logs
+from assistant import api, logs, metrics
 from assistant.database import migrate
 from assistant.documents import BadDocument, Document, help_center, internal_notes, solved_tickets
 from assistant.drafting import Drafter, choose_model
@@ -58,8 +59,10 @@ def main() -> None:
                 if not retry(connection, arguments.ticket):
                     sys.exit(f"Ticket {arguments.ticket} was not given up.")
         case "serve":
-            app = api.create_app(Settings(), SignInSettings(), ReviewSettings())
-            uvicorn.run(app, host="0.0.0.0", port=8000, log_config=None)  # noqa: S104
+            settings = Settings()
+            metrics.serve(metrics.Queue(settings.database_url))
+            app = api.create_app(settings, SignInSettings(), ReviewSettings())
+            uvicorn.run(app, host="0.0.0.0", port=8000, log_config=None, timeout_graceful_shutdown=20)  # noqa: S104
 
 
 def _work() -> None:
@@ -67,7 +70,11 @@ def _work() -> None:
     helpdesk = Freshdesk(str(worker.freshdesk_url), worker.freshdesk_api_key.get_secret_value())
     drafter = Drafter(choose_model(model), Masker(model.words_to_keep.split(",")))
     with ConnectionPool(settings.database_url, min_size=1, max_size=2, timeout=10) as pool:
-        Worker(pool, Embedder(settings.model_dir), helpdesk, drafter).run()
+        worker_loop = Worker(pool, Embedder(settings.model_dir), helpdesk, drafter)
+        # An update or a restart: finish the ticket in hand, then stop.
+        signal.signal(signal.SIGTERM, lambda *_: worker_loop.stop())
+        metrics.serve()
+        worker_loop.run()
 
 
 def _ingest(source: str, folder: Path, allow_removal: bool) -> None:

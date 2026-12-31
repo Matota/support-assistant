@@ -35,3 +35,16 @@ jobs:
           set -o pipefail
           make evaluate-attacks evaluate-masking | tee -a "$GITHUB_STEP_SUMMARY"
       - run: docker build -t support-assistant .
+
+  install:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - run: docker build -t support-assistant:0.1.0 .
+      - name: Check when the alarms go off
+        run: deploy/test/alerts.sh
+      - name: Start an empty cluster
+        run: deploy/test/cluster.sh
+      - name: Install, update, go back, remove
+        run: KUBECONFIG=/tmp/k3s.yaml deploy/test/install.sh

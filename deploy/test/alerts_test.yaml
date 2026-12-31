@@ -1,0 +1,74 @@
+# promtool test rules: when each alarm goes off, and when it does not.
+rule_files: [rules.yaml]
+evaluation_interval: 1m
+tests:
+  - name: nothing is wrong
+    interval: 1m
+    input_series:
+      - { series: 'assistant_database_up{namespace="customer"}', values: "1x60" }
+      - { series: 'assistant_oldest_waiting_seconds{namespace="customer"}', values: "0 30 800x58" }
+      - { series: 'assistant_tickets_stuck{namespace="customer"}', values: "0x60" }
+      - { series: 'assistant_public_notes_total{namespace="customer"}', values: "0x60" }
+      - { series: 'assistant_drafts_total{namespace="customer",result="written"}', values: "0+1x60" }
+      - { series: 'assistant_drafts_total{namespace="customer",result="thrown_away"}', values: "0+0.2x60" }
+      - { series: 'assistant_tokens_total{namespace="customer",direction="input"}', values: "0+1000x60" }
+      # Somebody else's trouble in the same cluster.
+      - { series: 'assistant_tickets_stuck{namespace="other"}', values: "9x60" }
+    promql_expr_test:
+      - { expr: 'ALERTS', eval_time: 60m, exp_samples: [] }
+  - name: tickets wait
+    interval: 1m
+    input_series:
+      - { series: 'assistant_database_up{namespace="customer"}', values: "1x30" }
+      - { series: 'assistant_oldest_waiting_seconds{namespace="customer"}', values: "0+60x30" }
+    promql_expr_test:
+      - { expr: 'ALERTS{alertstate="firing"}', eval_time: 17m, exp_samples: [] }
+      - expr: 'count by (alertname) (ALERTS{alertstate="firing"})'
+        eval_time: 18m
+        exp_samples: [{ labels: '{alertname="SupportAssistantTicketsWait"}', value: 1 }]
+  - name: stuck, and a public note
+    interval: 1m
+    input_series:
+      - { series: 'assistant_database_up{namespace="customer"}', values: "1x30" }
+      - { series: 'assistant_tickets_stuck{namespace="customer"}', values: "0 0 1x28" }
+      - { series: 'assistant_public_notes_total{namespace="customer"}', values: "0 0 1x28" }
+    promql_expr_test:
+      - expr: 'count by (alertname) (ALERTS{alertstate="firing"})'
+        eval_time: 3m
+        exp_samples: [{ labels: '{alertname="SupportAssistantPublicNote"}', value: 1 }]
+      - expr: 'count by (alertname) (ALERTS{alertstate="firing"})'
+        eval_time: 7m
+        exp_samples:
+          - { labels: '{alertname="SupportAssistantPublicNote"}', value: 1 }
+          - { labels: '{alertname="SupportAssistantTicketsStuck"}', value: 1 }
+  - name: the database is down in one copy only, then everywhere
+    interval: 1m
+    input_series:
+      - { series: 'assistant_database_up{namespace="customer",pod="a"}', values: "0x40" }
+      - { series: 'assistant_database_up{namespace="customer",pod="b"}', values: "1x20 0x20" }
+    promql_expr_test:
+      - { expr: 'ALERTS', eval_time: 20m, exp_samples: [] }
+      - expr: 'count by (alertname) (ALERTS{alertstate="firing"})'
+        eval_time: 27m
+        exp_samples: [{ labels: '{alertname="SupportAssistantDown"}', value: 1 }]
+  - name: nothing answers at all
+    interval: 1m
+    input_series: []
+    promql_expr_test:
+      - expr: 'count by (alertname) (ALERTS{alertstate="firing"})'
+        eval_time: 5m
+        exp_samples: [{ labels: '{alertname="SupportAssistantDown"}', value: 1 }]
+  - name: few bad drafts are no alarm, many are, and so are many tokens
+    interval: 1m
+    input_series:
+      - { series: 'assistant_database_up{namespace="customer"}', values: "1x60" }
+      - { series: 'assistant_drafts_total{namespace="customer",result="written"}', values: "0+0.1x60" }
+      - { series: 'assistant_drafts_total{namespace="customer",result="thrown_away"}', values: "0+0.2x60" }
+      - { series: 'assistant_tokens_total{namespace="customer",direction="input"}', values: "0+50000x60" }
+    promql_expr_test:
+      - { expr: 'ALERTS{alertstate="firing"}', eval_time: 20m, exp_samples: [] }
+      - expr: 'count by (alertname) (ALERTS{alertstate="firing"})'
+        eval_time: 50m
+        exp_samples:
+          - { labels: '{alertname="SupportAssistantDraftsThrownAway"}', value: 1 }
+          - { labels: '{alertname="SupportAssistantTokens"}', value: 1 }

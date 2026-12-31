@@ -190,3 +190,8 @@ def test_log_has_no_ticket_text(
     records = [str(vars(record)) for record in caplog.records if record.name == "assistant"]
     assert records
     assert "Priya" not in str(records)
+
+
+def test_stop_ends_the_loop(worker: Worker) -> None:
+    worker.stop()
+    worker.run()  # returns
