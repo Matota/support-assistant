@@ -1,4 +1,5 @@
 import json
+import time
 from collections.abc import Callable
 from typing import Any
 
@@ -6,12 +7,12 @@ import pytest
 from fastapi.responses import JSONResponse
 from pydantic import SecretStr
 
-from assistant.drafting import Claude, Drafter, DraftingFailed, Groq, Ollama, choose_model
+from assistant.drafting import Claude, Drafter, DraftingFailed, Groq, Ollama, WithBackup, choose_model
 from assistant.helpdesk import Ticket
 from assistant.masking import Masker
 from assistant.search import Passage
 from assistant.settings import ModelSettings
-from dev.standins import Model
+from dev.standins import Model, first_sentence
 
 TICKET = Ticket(7, "No sound", "I hear nothing.")
 HELP = Passage(
@@ -320,3 +321,81 @@ def test_what_a_reply_must_not_hold(drafter: Drafter, model: Model, text: str, r
     model.write = reply(part(text))
     draft = drafter.draft(Ticket(7, "Sound", "From help@evil.example.com"), [HELP, NOTE])
     assert draft.text == text if reason is None else reason in draft.missing
+
+
+def with_backup(standins: str) -> ModelSettings:
+    return ModelSettings(
+        ai_provider="claude", anthropic_api_key=SecretStr("key"), ai_base_url=standins,
+        ai_backup_provider="groq", groq_api_key=SecretStr("key"), ai_backup_base_url=standins,
+    )  # fmt: skip
+
+
+def test_backup_writes_when_the_first_model_fails(
+    standins: str, masker: Masker, model: Model, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(WithBackup, "PAUSE", 0.5)
+    drafter = Drafter(choose_model(with_backup(standins)), masker)
+    good, down = reply(part("Pick a sound."))(None), JSONResponse({}, 400)
+    asked: list[str] = []
+    claude_works = False
+
+    def write(_: Any) -> Any:
+        claude = "system" in model.requests[-1]
+        asked.append("claude" if claude else "groq")
+        return down if claude and not claude_works else good
+
+    model.write = write
+    for _ in range(3):
+        draft = drafter.draft(TICKET, [HELP])
+        assert (draft.text, draft.backup) == ("Pick a sound.", True)
+    assert asked == ["claude", "groq"] * 3
+    # Three failures in a row: Claude is left alone for a while.
+    asked.clear()
+    assert drafter.draft(TICKET, [HELP]).backup
+    assert asked == ["groq"]
+    # Then it is tried again, and stays.
+    time.sleep(WithBackup.PAUSE)
+    claude_works = True
+    asked.clear()
+    assert not drafter.draft(TICKET, [HELP]).backup
+    assert not drafter.draft(TICKET, [HELP]).backup
+    assert asked == ["claude", "claude"]
+
+
+def test_bad_draft_does_not_go_to_the_backup(standins: str, masker: Masker, model: Model) -> None:
+    model.write = reply(part("Pick a sound.", passage="words that are in no source"))
+    draft = Drafter(choose_model(with_backup(standins)), masker).draft(TICKET, [HELP])
+    assert draft.thrown_away
+    assert len(model.requests) == 1
+
+
+def test_first_model_does_not_wait_when_there_is_a_backup(standins: str, masker: Masker, model: Model) -> None:
+    settings = with_backup(standins)
+    settings.ai_provider, settings.ai_backup_provider = "groq", "claude"
+    model.write = lambda _: first_sentence({"documents": [{"public": True, "number": 1, "text": HELP.body}]})
+    answers = [limit("30"), limit("30")]
+    good = model.write
+    model.write = lambda material: answers.pop(0) if "response_format" in model.requests[-1] else good(material)
+    assert Drafter(choose_model(settings), masker).draft(TICKET, [HELP]).backup
+    assert len(answers) == 1
+
+
+def test_both_fail(standins: str, masker: Masker, model: Model) -> None:
+    model.write = lambda _: JSONResponse({"error": {"message": "nobody is there"}}, 400)
+    with pytest.raises(DraftingFailed, match="Groq refused"):
+        Drafter(choose_model(with_backup(standins)), masker).draft(TICKET, [HELP])
+
+
+def test_backup_needs_its_key(standins: str) -> None:
+    settings = with_backup(standins)
+    settings.groq_api_key = None
+    with pytest.raises(ValueError, match="GROQ_API_KEY"):
+        choose_model(settings)
+
+
+def test_effort(standins: str, masker: Masker, model: Model) -> None:
+    settings = ModelSettings(anthropic_api_key=SecretStr("key"), ai_base_url=standins, ai_effort="low")
+    Drafter(choose_model(settings), masker).draft(TICKET, [HELP])
+    assert model.requests[0]["output_config"]["effort"] == "low"
+    with pytest.raises(ValueError, match="AI_EFFORT"):
+        choose_model(ModelSettings(ai_provider="ollama", ai_effort="low"))

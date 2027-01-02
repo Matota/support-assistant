@@ -38,6 +38,12 @@ groups:
         annotations:
           summary: Many drafts fail the checks, so agents get little help
           runbook_url: {{ .Values.monitoring.runbookUrl }}#many-drafts-are-thrown-away
+      - alert: SupportAssistantBackupModel
+        expr: sum(increase(assistant_backup_drafts_total{ {{- $ns -}} }[30m])) >= 3
+        labels: { severity: warning }
+        annotations:
+          summary: The first AI model fails, and the backup writes the drafts
+          runbook_url: {{ .Values.monitoring.runbookUrl }}#the-backup-writes-the-drafts
       - alert: SupportAssistantTokens
         expr: sum(increase(assistant_tokens_total{ {{- $ns -}} }[24h])) > {{ int64 .Values.monitoring.tokensPerDay }}
         labels: { severity: warning }

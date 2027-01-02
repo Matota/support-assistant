@@ -131,6 +131,8 @@ class Worker:
             found = search(connection, self._embedder, f"{ticket.subject}\n{ticket.text}"[:2000], groups=[])
         draft = self._drafter.draft(ticket, found.passages)
         metrics.DRAFTS.labels("written" if draft.text else "thrown_away" if draft.thrown_away else "unknown").inc()
+        if draft.backup:
+            metrics.BACKUP_DRAFTS.inc()
         metrics.TOKENS.labels("input").inc(draft.input_tokens)
         metrics.TOKENS.labels("output").inc(draft.output_tokens)
         with self._pool.connection() as connection:
@@ -157,6 +159,8 @@ class Worker:
             "model": draft.model,
             "input_tokens": draft.input_tokens,
             "output_tokens": draft.output_tokens,
+            "model_ms": round(draft.seconds * 1000),
+            "backup": draft.backup,
         }
 
     def _add_note(self, job: Job) -> dict[str, object]:

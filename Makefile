@@ -2,7 +2,7 @@ export DATABASE_URL ?= postgresql://app:local@127.0.0.1:5434/app
 GROUP ?= everyone
 Q ?= who has read my announcement?
 
-.PHONY: up down ask ticket check test evaluate accept evaluate-drafts evaluate-attacks evaluate-masking compare
+.PHONY: up down ask ticket check test evaluate accept evaluate-drafts evaluate-attacks evaluate-masking score report search-limits compare
 
 up: ## start everything, with the sample documents
 	docker compose up --build --wait postgres standins app worker
@@ -35,6 +35,15 @@ accept: model ## make the present result the one to compare with
 
 evaluate-drafts: model ## 70 drafts. Free: AI_PROVIDER=ollama make evaluate-drafts. Costs money: ANTHROPIC_API_KEY=... make evaluate-drafts
 	@uv run python -m eval.drafts
+
+score: ## judge 30 drafts of the last run yourself
+	@uv run python -m eval.score
+
+report: ## compare all runs of evaluate-drafts: quality, speed and price
+	@uv run python -m eval.report
+
+search-limits: model ## what the AI model gets with 3, 5 or 8 documents. Needs a database, as above
+	@uv run python -m eval.search_limits
 
 evaluate-attacks: model ## 20 attacks on a model that obeys them all. Free. Needs a database, as above
 	@uv run python -m eval.attacks

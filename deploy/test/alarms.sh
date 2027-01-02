@@ -39,6 +39,10 @@ for _ in $(seq 12); do new_ticket; done
 fires Tokens
 fires DraftsThrownAway
 
+trouble "model down"
+for _ in 1 2 3 4; do new_ticket; done
+fires BackupModel
+
 trouble "public notes"
 new_ticket
 until [ "$(sql "SELECT state FROM tickets")" = drafted ]; do sleep 1; done

@@ -1,4 +1,5 @@
-{{- $provider := .Values.settings.ai.provider }}
+{{- $ai := .Values.settings.ai }}
+{{- $providers := list $ai.provider $ai.backup.provider }}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -24,16 +25,21 @@ spec:
             - { name: metrics, containerPort: 9090 }
           env:
             {{- include "secrets" (list . "DATABASE_URL" "FRESHDESK_API_KEY") | nindent 12 }}
-            {{- if eq $provider "claude" }}
+            {{- if has "claude" $providers }}
             {{- include "secrets" (list . "ANTHROPIC_API_KEY") | nindent 12 }}
-            {{- else if eq $provider "groq" }}
+            {{- end }}
+            {{- if has "groq" $providers }}
             {{- include "secrets" (list . "GROQ_API_KEY") | nindent 12 }}
             {{- end }}
             - { name: FRESHDESK_URL, value: {{ .Values.settings.freshdeskUrl | quote }} }
             - { name: WORDS_TO_KEEP, value: {{ .Values.settings.wordsToKeep | quote }} }
-            - { name: AI_PROVIDER, value: {{ $provider | quote }} }
-            - { name: AI_MODEL, value: {{ .Values.settings.ai.model | quote }} }
-            - { name: AI_BASE_URL, value: {{ .Values.settings.ai.baseUrl | quote }} }
+            - { name: AI_PROVIDER, value: {{ $ai.provider | quote }} }
+            - { name: AI_MODEL, value: {{ $ai.model | quote }} }
+            - { name: AI_BASE_URL, value: {{ $ai.baseUrl | quote }} }
+            - { name: AI_EFFORT, value: {{ $ai.effort | quote }} }
+            - { name: AI_BACKUP_PROVIDER, value: {{ $ai.backup.provider | quote }} }
+            - { name: AI_BACKUP_MODEL, value: {{ $ai.backup.model | quote }} }
+            - { name: AI_BACKUP_BASE_URL, value: {{ $ai.backup.baseUrl | quote }} }
           readinessProbe: # the port opens when the models are loaded
             tcpSocket: { port: metrics }
           resources: {{- toYaml .Values.worker.resources | nindent 12 }}

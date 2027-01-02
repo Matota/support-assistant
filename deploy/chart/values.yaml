@@ -26,6 +26,13 @@ settings:
     provider: claude # or groq, or ollama
     model: "" # by default the usual one of the provider
     baseUrl: "" # needed for ollama, such as http://ollama.ai.svc:11434
+    effort: "" # low, medium or high: how long the model thinks. Not for ollama
+    # Writes the drafts when the first provider fails. It gets the same tickets,
+    # so agree to it with whoever decides where customer data may go.
+    backup:
+      provider: "" # claude, groq or ollama. Empty: tickets wait until the first one is back
+      model: ""
+      baseUrl: ""
 
 app:
   replicas: 2

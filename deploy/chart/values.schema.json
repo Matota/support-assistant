@@ -30,7 +30,19 @@
           "properties": {
             "provider": { "enum": ["claude", "groq", "ollama"] },
             "model": { "type": "string" },
-            "baseUrl": { "type": "string" }
+            "baseUrl": { "type": "string" },
+            "effort": { "enum": ["", "low", "medium", "high"] },
+            "backup": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "provider": { "enum": ["", "claude", "groq", "ollama"] },
+                "model": { "type": "string" },
+                "baseUrl": { "type": "string" }
+              },
+              "if": { "properties": { "provider": { "const": "ollama" } } },
+              "then": { "properties": { "baseUrl": { "pattern": "^https?://" } } }
+            }
           },
           "if": { "properties": { "provider": { "const": "ollama" } } },
           "then": { "properties": { "baseUrl": { "pattern": "^https?://" } } }

@@ -23,6 +23,7 @@ STEPS = Histogram(
     buckets=(0.5, 1, 2, 4, 8, 15, 30, 60, 120, 300),
 )
 DRAFTS = Counter("assistant_drafts_total", "Drafts: written, unknown (not in the documents) or thrown_away", ["result"])
+BACKUP_DRAFTS = Counter("assistant_backup_drafts_total", "Drafts of the second AI model, because the first one failed")
 TOKENS = Counter("assistant_tokens_total", "Tokens of the AI model", ["direction"])
 PUBLIC_NOTES = Counter("assistant_public_notes_total", "Notes that the helpdesk did not confirm to be private")
 # From the start, because Prometheus cannot see a first step from nothing to one.

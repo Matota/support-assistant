@@ -12,6 +12,7 @@ tests:
       - { series: 'assistant_drafts_total{namespace="customer",result="written"}', values: "0+1x60" }
       - { series: 'assistant_drafts_total{namespace="customer",result="thrown_away"}', values: "0+0.2x60" }
       - { series: 'assistant_tokens_total{namespace="customer",direction="input"}', values: "0+1000x60" }
+      - { series: 'assistant_backup_drafts_total{namespace="customer"}', values: "0x40 1x20" }
       # Somebody else's trouble in the same cluster.
       - { series: 'assistant_tickets_stuck{namespace="other"}', values: "9x60" }
     promql_expr_test:
@@ -72,3 +73,12 @@ tests:
         exp_samples:
           - { labels: '{alertname="SupportAssistantDraftsThrownAway"}', value: 1 }
           - { labels: '{alertname="SupportAssistantTokens"}', value: 1 }
+  - name: the first AI model is down
+    interval: 1m
+    input_series:
+      - { series: 'assistant_database_up{namespace="customer"}', values: "1x30" }
+      - { series: 'assistant_backup_drafts_total{namespace="customer"}', values: "0 0 0+1x28" }
+    promql_expr_test:
+      - expr: 'count by (alertname) (ALERTS{alertstate="firing"})'
+        eval_time: 10m
+        exp_samples: [{ labels: '{alertname="SupportAssistantBackupModel"}', value: 1 }]

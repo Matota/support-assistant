@@ -6,6 +6,7 @@ checked by code here, and then read by a person.
 """
 
 import json
+import logging
 import re
 import time
 import unicodedata
@@ -20,7 +21,9 @@ from pydantic import BaseModel, ValidationError
 from assistant.helpdesk import Ticket
 from assistant.masking import HIDDEN, PLACEHOLDER, Masker
 from assistant.search import Passage
-from assistant.settings import ModelSettings
+from assistant.settings import Effort, ModelSettings, Provider
+
+log = logging.getLogger("assistant")
 
 # Tokens for Ollama: instructions, ticket, five passages and the answer.
 CONTEXT = 8192
@@ -81,6 +84,8 @@ class Draft:
     model: str | None = None
     input_tokens: int = 0
     output_tokens: int = 0
+    seconds: float = 0  # that the model took, without waiting for a limit
+    backup: bool = False  # written by the second model, because the first one failed
     thrown_away: str | None = None  # what the model wrote, to find out why. Not stored with the ticket.
 
 
@@ -98,18 +103,28 @@ class Answer:
     model: str
     input_tokens: int
     output_tokens: int
+    seconds: float = 0
+    backup: bool = False
 
 
 class Model(Protocol):
     def ask(self, material: str) -> Answer: ...
 
 
+# A model is patient when nobody else can write the draft. With a backup, the first one is not.
+# The times of both, with all tries, must stay below the worker's ten minutes for a ticket.
+
+
 class Claude:
-    def __init__(self, api_key: str, model: str, base_url: str) -> None:
-        self._client = anthropic.Anthropic(api_key=api_key, base_url=base_url, timeout=90, max_retries=2)
-        self._model = model
+    def __init__(
+        self, api_key: str, model: str, base_url: str, effort: Effort = "medium", patient: bool = True
+    ) -> None:
+        timeout, retries = (90, 2) if patient else (45, 1)
+        self._client = anthropic.Anthropic(api_key=api_key, base_url=base_url, timeout=timeout, max_retries=retries)
+        self._model, self._effort = model, effort
 
     def ask(self, material: str) -> Answer:
+        start = time.monotonic()
         try:
             response = self._client.beta.messages.create(
                 model=self._model,
@@ -117,7 +132,7 @@ class Claude:
                 system=INSTRUCTIONS,
                 messages=[{"role": "user", "content": material}],
                 output_config={
-                    "effort": "medium",
+                    "effort": self._effort,
                     "format": {"type": "json_schema", "schema": anthropic.transform_schema(Reply)},
                 },
                 # If the model's safety check declines a harmless ticket, another model takes over.
@@ -127,7 +142,8 @@ class Claude:
         except anthropic.APIError as error:
             raise DraftingFailed(f"the model did not answer: {type(error).__name__}") from error
 
-        used = (response.model, response.usage.input_tokens, response.usage.output_tokens)
+        seconds = time.monotonic() - start
+        used = (response.model, response.usage.input_tokens, response.usage.output_tokens, seconds)
         if response.stop_reason == "refusal":
             return Answer(None, *used)
         texts = [block.text for block in response.content if block.type == "text"]
@@ -139,9 +155,10 @@ class Claude:
 class Ollama:
     """A model on your own machine: free, and no text leaves it. Needs Ollama 0.31.2 or later."""
 
-    def __init__(self, model: str, base_url: str) -> None:
-        # A laptop can need minutes. The worker's ten minutes for a ticket must stay longer than this.
-        self._http = httpx2.Client(base_url=base_url, timeout=httpx2.Timeout(300, connect=5))
+    def __init__(self, model: str, base_url: str, patient: bool = True) -> None:
+        # A laptop can need minutes.
+        timeout = httpx2.Timeout(300 if patient else 100, connect=5)
+        self._http = httpx2.Client(base_url=base_url, timeout=timeout)
         self._model = model
 
     def ask(self, material: str) -> Answer:
@@ -175,7 +192,8 @@ class Ollama:
                 raise DraftingFailed(f"Ollama refused: {str(body['error'])[:200]}")
             if body["done_reason"] != "stop":
                 raise DraftingFailed(f"the model stopped early: {body['done_reason']}")
-            return Answer(body["message"]["content"], body["model"], body["prompt_eval_count"], body["eval_count"])
+            tokens = (body["prompt_eval_count"], body["eval_count"])
+            return Answer(body["message"]["content"], body["model"], *tokens, response.elapsed.total_seconds())
         except (ValueError, KeyError, TypeError) as error:
             raise DraftingFailed(f"Ollama's answer was not understood (HTTP {response.status_code})") from error
 
@@ -183,13 +201,14 @@ class Ollama:
 class Groq:
     """Open models on Groq's servers. The free plan allows few tokens a minute, so this waits when told to."""
 
-    # Together less than the worker's ten minutes for a ticket.
     TRIES, LONGEST_WAIT, TIMEOUT = 5, 60, 45
 
-    def __init__(self, api_key: str, model: str, base_url: str) -> None:
+    # The low effort is the default because the free plan's tokens for a day are just enough for the test drafts.
+    def __init__(self, api_key: str, model: str, base_url: str, effort: Effort = "low", patient: bool = True) -> None:
         headers = {"Authorization": f"Bearer {api_key}"}
         self._http = httpx2.Client(base_url=base_url, headers=headers, timeout=self.TIMEOUT)
-        self._model = model
+        self._model, self._effort = model, effort
+        self._tries = self.TRIES if patient else 1
 
     def ask(self, material: str) -> Answer:
         request = {
@@ -199,8 +218,7 @@ class Groq:
                 "type": "json_schema",
                 "json_schema": {"name": "reply", "strict": True, "schema": anthropic.transform_schema(Reply)},
             },
-            # Low, because the free plan's tokens for a day are just enough for the test drafts.
-            "reasoning_effort": "low",
+            "reasoning_effort": self._effort,
             "max_completion_tokens": 2000,
         }
         response = self._post(request)
@@ -212,18 +230,19 @@ class Groq:
             if choice["finish_reason"] != "stop":
                 raise DraftingFailed(f"the model stopped early: {choice['finish_reason']}")
             used = body["usage"]
-            return Answer(choice["message"]["content"], body["model"], used["prompt_tokens"], used["completion_tokens"])
+            tokens = (used["prompt_tokens"], used["completion_tokens"])
+            return Answer(choice["message"]["content"], body["model"], *tokens, response.elapsed.total_seconds())
         except (ValueError, KeyError, TypeError) as error:
             raise DraftingFailed(f"Groq's answer was not understood (HTTP {response.status_code})") from error
 
     def _post(self, request: dict[str, object]) -> httpx2.Response:
-        for attempt in range(1, self.TRIES + 1):
+        for attempt in range(1, self._tries + 1):
             try:
                 response = self._http.post("chat/completions", json=request)
             except httpx2.HTTPError as error:
                 raise DraftingFailed(f"Groq did not answer: {type(error).__name__}") from error
             wait = response.headers.get("retry-after", "")
-            if response.status_code != 429 or attempt == self.TRIES or not re.fullmatch(r"[0-9.]+", wait):
+            if response.status_code != 429 or attempt == self._tries or not re.fullmatch(r"[0-9.]+", wait):
                 break
             # A longer wait means that the limit for the day is reached.
             if float(wait) > self.LONGEST_WAIT:
@@ -232,23 +251,73 @@ class Groq:
         return response
 
 
+class WithBackup:
+    """Asks a second model when the first one fails, so that tickets do not wait for a provider to come back."""
+
+    # After so many failures in a row, leave the first model alone for some seconds.
+    FAILURES, PAUSE = 3, 300.0
+
+    def __init__(self, first: Model, backup: Model) -> None:
+        self._first, self._backup = first, backup
+        self._failures, self._paused_until = 0, 0.0
+
+    def ask(self, material: str) -> Answer:
+        if time.monotonic() >= self._paused_until:
+            try:
+                answer = self._first.ask(material)
+            except DraftingFailed as error:
+                self._failures += 1
+                if self._failures >= self.FAILURES:
+                    self._paused_until = time.monotonic() + self.PAUSE
+                log.warning("the first AI model failed, asking the backup", extra={"fields": {"error": str(error)}})
+            else:
+                self._failures = 0
+                return answer
+        return replace(self._backup.ask(material), backup=True)
+
+
 def choose_model(settings: ModelSettings) -> Model:
-    if settings.ai_provider == "groq":
+    alone = settings.ai_backup_provider is None
+    first = _model(
+        settings, settings.ai_provider, settings.ai_model, settings.ai_base_url, settings.ai_effort, patient=alone
+    )
+    if settings.ai_backup_provider is None:
+        return first
+    return WithBackup(
+        first, _model(settings, settings.ai_backup_provider, settings.ai_backup_model, settings.ai_backup_base_url)
+    )
+
+
+def _model(
+    settings: ModelSettings,
+    provider: Provider,
+    model: str | None,
+    url: str | None,
+    effort: Effort | None = None,
+    patient: bool = True,
+) -> Model:
+    if provider == "groq":
         if settings.groq_api_key is None:
             raise ValueError("Set GROQ_API_KEY. You get one for free at https://console.groq.com/keys")
         return Groq(
             settings.groq_api_key.get_secret_value(),
-            settings.ai_model or "openai/gpt-oss-120b",
-            settings.ai_base_url or "https://api.groq.com/openai/v1",
+            model or "openai/gpt-oss-120b",
+            url or "https://api.groq.com/openai/v1",
+            effort or "low",
+            patient,
         )
-    if settings.ai_provider == "ollama":
-        return Ollama(settings.ai_model or "qwen3.5:9b", settings.ai_base_url or "http://localhost:11434")
+    if provider == "ollama":
+        if effort:
+            raise ValueError("AI_EFFORT is for Claude and Groq. With Ollama, the model does not think first.")
+        return Ollama(model or "qwen3.5:9b", url or "http://localhost:11434", patient)
     if settings.anthropic_api_key is None:
         raise ValueError("Set ANTHROPIC_API_KEY. Or choose a free model with AI_PROVIDER=ollama or AI_PROVIDER=groq.")
     return Claude(
         settings.anthropic_api_key.get_secret_value(),
-        settings.ai_model or "claude-opus-5-6",
-        settings.ai_base_url or "https://api.anthropic.com",
+        model or "claude-opus-5-6",
+        url or "https://api.anthropic.com",
+        effort or "medium",
+        patient,
     )
 
 
@@ -277,7 +346,7 @@ class Drafter:
         }
         # As JSON, so that no text can pretend to be the end of a document.
         answer = self._model.ask(json.dumps(material, ensure_ascii=False))
-        used = (answer.model, answer.input_tokens, answer.output_tokens)
+        used = (answer.model, answer.input_tokens, answer.output_tokens, answer.seconds, answer.backup)
         if answer.text is None:
             return Draft(None, "The model declined to write about this ticket.", [], *used)
         try:

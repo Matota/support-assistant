@@ -23,6 +23,8 @@ x-app: &app
     WORDS_TO_KEEP: Zulip
     AI_MODEL: ${AI_MODEL:-}
     AI_BASE_URL: ${AI_BASE_URL:-http://standins:9000}
+    AI_BACKUP_PROVIDER: ${AI_BACKUP_PROVIDER:-}
+    AI_BACKUP_BASE_URL: ${AI_BACKUP_BASE_URL:-http://standins:9000}
     GROQ_API_KEY: ${GROQ_API_KEY:-}
     ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-stand-in}
 
@@ -42,7 +44,10 @@ services:
     command: []
     working_dir: /tools
     volumes: ["./dev:/tools/dev:ro"]
-    environment: { WEBHOOK_URL: "http://app:8000/webhooks/freshdesk", WEBHOOK_SECRET: *webhook }
+    environment:
+      WEBHOOK_URL: http://app:8000/webhooks/freshdesk
+      WEBHOOK_SECRET: *webhook
+      TROUBLE: ${TROUBLE:-} # such as "model down", to see what happens then
     ports: ["127.0.0.1:9000:9000"]
 
   load:
