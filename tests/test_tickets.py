@@ -1,5 +1,6 @@
 import logging
 from collections.abc import Iterator
+from concurrent.futures import ThreadPoolExecutor
 from typing import Any
 
 import psycopg
@@ -195,3 +196,20 @@ def test_log_has_no_ticket_text(
 def test_stop_ends_the_loop(worker: Worker) -> None:
     worker.stop()
     worker.run()  # returns
+
+
+def test_two_workers_share_the_queue(worker: Worker, connection: psycopg.Connection, desk: Desk, model: Model) -> None:
+    for _ in range(20):
+        tickets.receive(connection, desk.add("Sound", "How do I choose a notification sound?"))
+
+    def work(_: int) -> int:
+        done = 0
+        while worker.work_once():
+            done += 1
+        return done
+
+    with ThreadPoolExecutor(2) as pool:
+        done = list(pool.map(work, range(2)))
+    assert sum(done) == len(model.requests) == 20
+    assert all(done)
+    assert connection.execute("SELECT count(*) FROM tickets WHERE state = 'drafted'").fetchone() == (20,)

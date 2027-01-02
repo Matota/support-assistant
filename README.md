@@ -4,6 +4,7 @@ A new support ticket gets a suggested reply, written from the company's own help
 
 There is also a search for agents, which finds only what each of them may read.
 
+- [System design](docs/system-design.md): how all parts fit together, what limits them, and how it would grow.
 - [Drafted replies](docs/drafts.md): the way of a ticket, attacks, and what happens when something fails.
 - [Personal data and attacks](docs/privacy.md): what the AI model gets to see, and what a reply can never hold.
 - [Search](docs/design.md): how it works, and what was decided against.
