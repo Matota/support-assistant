@@ -4,6 +4,9 @@ from typing import Literal
 from pydantic import Field, HttpUrl, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+Provider = Literal["claude", "ollama", "groq"]
+Effort = Literal["low", "medium", "high"]
+
 
 class Settings(BaseSettings):
     """Read from environment variables of the same name."""
@@ -45,11 +48,17 @@ class WorkerSettings(BaseSettings):
 class ModelSettings(BaseSettings):
     model_config = SettingsConfigDict(env_ignore_empty=True)
 
-    ai_provider: Literal["claude", "ollama", "groq"] = "claude"
+    ai_provider: Provider = "claude"
     anthropic_api_key: SecretStr | None = None  # only for Claude
     groq_api_key: SecretStr | None = None  # only for Groq
     # Without these, the provider's usual model and address.
     ai_model: str | None = None
     ai_base_url: str | None = None
+    # How long the model thinks. By default medium for Claude and low for Groq.
+    ai_effort: Effort | None = None
+    # Writes the draft when the first model fails. It gets the same tickets, so the customer must agree to it too.
+    ai_backup_provider: Provider | None = None
+    ai_backup_model: str | None = None
+    ai_backup_base_url: str | None = None
     # Words that look like names but must not be hidden, such as the product. With commas between.
     words_to_keep: str = ""

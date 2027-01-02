@@ -39,7 +39,8 @@ k create secret generic support-assistant \
   --from-literal=WEBHOOK_SECRET="$(openssl rand -hex 32)" \
   --from-literal=OIDC_CLIENT_SECRET=local-client-secret \
   --from-literal=FRESHDESK_API_KEY=local-freshdesk-key \
-  --from-literal=ANTHROPIC_API_KEY=stand-in
+  --from-literal=ANTHROPIC_API_KEY=stand-in \
+  --from-literal=GROQ_API_KEY=stand-in
 k create configmap standins --from-file=dev/standins.py
 k apply -f deploy/test/customer.yaml
 k rollout status deploy/standins --timeout 180s
@@ -58,6 +59,20 @@ sql "SELECT source, count(*) FROM documents GROUP BY source ORDER BY source"
 step "A ticket gets a draft"
 new_ticket
 wait_for "no draft" "SELECT count(*) FROM tickets WHERE state = 'drafted' AND draft IS NOT NULL" 1
+
+step "The AI model fails, and the backup writes the draft"
+k set env deploy/standins TROUBLE="model down" >/dev/null
+k rollout status deploy/standins --timeout 60s
+# A new stand-in counts its tickets from 1 again.
+sql "TRUNCATE tickets" >/dev/null
+new_ticket
+wait_for "no draft from the backup" "SELECT count(*) FROM tickets WHERE state = 'drafted' AND draft IS NOT NULL" 1
+k logs deploy/support-assistant-worker | grep -q '"backup": true' || fail "the draft is not from the backup"
+k set env deploy/standins TROUBLE- >/dev/null
+k rollout status deploy/standins --timeout 60s
+sql "TRUNCATE tickets" >/dev/null
+new_ticket
+wait_for "no draft afterwards" "SELECT count(*) FROM tickets WHERE state = 'drafted'" 1
 
 step "Who may call what"
 kubectl create namespace visitor

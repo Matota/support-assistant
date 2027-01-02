@@ -30,7 +30,7 @@ SESSION_KEY=       # openssl rand -hex 32
 WEBHOOK_SECRET=    # openssl rand -hex 32, the same as in Freshdesk
 OIDC_CLIENT_SECRET=
 FRESHDESK_API_KEY=
-ANTHROPIC_API_KEY= # or GROQ_API_KEY, or neither with Ollama
+ANTHROPIC_API_KEY= # or GROQ_API_KEY, or both with a backup, or neither with Ollama
 ```
 
 Remove the comments, then:
@@ -55,6 +55,7 @@ settings:
     keysUrl: https://example.okta.com/oauth2/v1/keys
     authorizeUrl: https://example.okta.com/oauth2/v1/authorize
     tokenUrl: https://example.okta.com/oauth2/v1/token
+  # ai: { backup: { provider: groq } } # a second provider for when the first one fails. It gets the tickets too.
 ingress: { enabled: true, className: nginx, host: assistant.example.com, tlsSecretName: assistant-tls }
 documents: { existingClaim: documents }
 monitoring: { enabled: true } # with the Prometheus operator
@@ -94,6 +95,7 @@ After changing the secret, restart: `kubectl -n support-assistant rollout restar
 `deploy/test/install.sh` runs on every change, in an empty k3s cluster, with stand-ins for Freshdesk, the AI model and the sign-in:
 
 - install, load 286 documents, and draft a ticket
+- the AI model fails, and the backup writes the draft
 - update while a client calls the service about 15 times a second for a minute: no call may fail
 - a bad update goes back by itself, and drafts still work
 - go back by hand, and remove

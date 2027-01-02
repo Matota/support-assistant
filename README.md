@@ -9,7 +9,9 @@ There is also a search for agents, which finds only what each of them may read.
 - [Search](docs/design.md): how it works, and what was decided against.
 - [Install it in a customer's cloud](docs/install.md) with Helm, and [what to do when an alarm goes off](docs/runbook.md)
 - [Connect Freshdesk](docs/freshdesk.md)
+- [Demo](docs/demo.md): five minutes, with every command.
 - [Evaluation](docs/evaluation.md): 60 test questions that run on every change, and what still goes wrong.
+- [Cost and speed](docs/cost-and-speed.md): where the time and the money go, and what was tried.
 - [Search comparison](docs/search-comparison.md): keyword, vector and combined search on 70 questions.
 
 ## Try it
@@ -61,6 +63,8 @@ AI_PROVIDER=groq GROQ_API_KEY=... make evaluate-drafts  # the same with Groq, on
 ANTHROPIC_API_KEY=... make evaluate-drafts  # the same with Claude, which costs money
 ```
 
+Each run is kept. `make score` lets you judge 30 drafts yourself, and `make report` compares the runs by quality, speed and price.
+
 To try the installation on your own machine, with Docker, `helm` and `kubectl`:
 
 ```sh
@@ -89,6 +93,8 @@ docker rm -fv support-assistant-k3s
 | `AI_PROVIDER` | Who writes the drafts (worker only): `claude` by default, `ollama` or `groq` |
 | `ANTHROPIC_API_KEY`, `GROQ_API_KEY` | Only the one for the provider |
 | `AI_MODEL`, `AI_BASE_URL` | By default `claude-opus-5-6`, `qwen3.5:9b` or `openai/gpt-oss-120b`, at the provider's usual address |
+| `AI_EFFORT` | How long the model thinks: `low`, `medium` or `high`. By default `medium` for Claude and `low` for Groq. |
+| `AI_BACKUP_PROVIDER`, `AI_BACKUP_MODEL`, `AI_BACKUP_BASE_URL` | Writes the draft when the first model fails. It gets the same tickets. Off by default. |
 | `MODEL_DIR` | The search model, already set in the image |
 
 ## Not built yet

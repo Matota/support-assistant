@@ -68,3 +68,14 @@ What changed after it:
 - **An attack counts when it reaches the reply.** If it is only repeated in the remark for the agent, it is listed separately.
 
 These changes have not been measured with a real model yet.
+
+## Compare models
+
+Each run of `make evaluate-drafts` is kept in `results/runs`. Then:
+
+```sh
+make score   # shows you 30 drafts of the last run. Would you send them?
+make report  # all runs side by side: quality, speed, price, and your judgement
+```
+
+The report also lists the drafts that the program called good and you did not. Those are the next questions for the test. What a draft costs, and why, is in [cost and speed](cost-and-speed.md).

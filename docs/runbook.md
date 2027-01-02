@@ -57,6 +57,17 @@ More than 40% of at least 10 drafts in six hours failed a check. Agents get no d
 - "A quoted passage is not in its source": was the AI model changed? Run `make evaluate-drafts` with the old and the new one.
 - An address, amount or number that is not in the source, in many tickets: perhaps somebody is trying to misuse the assistant. Read those tickets.
 
+## The backup writes the drafts
+
+The first AI model failed at least three times in half an hour. Agents still get drafts, perhaps weaker ones.
+
+- The log line `the first AI model failed, asking the backup` says why.
+- `AuthenticationError` or `PermissionDeniedError`: the key. Put a new one in the secret, and restart the worker.
+- `RateLimitError`: the limit or the budget at the provider.
+- `APITimeoutError` or `InternalServerError`: look at the provider's status page. The worker tries it again every five minutes, and goes back to it by itself.
+
+If the backup fails too, tickets wait and the log says `step failed, will try again`.
+
 ## More AI tokens than planned
 
 - More tickets than usual? Look at *Drafts per hour* on the dashboard.

@@ -211,4 +211,11 @@ if __name__ == "__main__":
     if os.environ.get("TROUBLE") == "bad quotes":
         part = {"text": "Restart it.", "document": 1, "passage": "These words are in no document."}
         model.write = lambda _: {"answered": True, "paragraphs": [part], "missing": ""}
-    uvicorn.run(create_app(Provider(), desk, model), host="0.0.0.0", port=9000)
+    app = create_app(Provider(), desk, model)
+    if os.environ.get("TROUBLE") == "model down":
+        # Only Claude's address, so that a backup from another provider still answers.
+        @app.middleware("http")
+        async def down(request: Request, call_next: Any) -> Any:
+            return Response(status_code=500) if request.url.path == "/v1/messages" else await call_next(request)
+
+    uvicorn.run(app, host="0.0.0.0", port=9000)

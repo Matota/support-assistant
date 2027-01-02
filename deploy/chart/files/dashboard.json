@@ -189,7 +189,7 @@
   {
    "id": 5,
    "title": "Drafts per hour",
-   "description": "unknown: the documents do not answer the ticket. thrown_away: the draft failed a check.",
+   "description": "unknown: the documents do not answer the ticket. thrown_away: the draft failed a check. by the backup: of these, written by the second AI model.",
    "type": "timeseries",
    "gridPos": {
     "x": 0,
@@ -251,6 +251,21 @@
         }
        }
       ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "by the backup"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "blue"
+        }
+       }
+      ]
      }
     ]
    },
@@ -259,6 +274,11 @@
      "refId": "A",
      "expr": "sum by (result) (increase(assistant_drafts_total{namespace=\"$namespace\"}[1h]))",
      "legendFormat": "{{result}}"
+    },
+    {
+     "refId": "B",
+     "expr": "sum(increase(assistant_backup_drafts_total{namespace=\"$namespace\"}[1h]))",
+     "legendFormat": "by the backup"
     }
    ]
   },

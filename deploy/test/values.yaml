@@ -11,7 +11,10 @@ settings:
     keysUrl: http://standins:9000/keys
     authorizeUrl: http://localhost:9000/authorize
     tokenUrl: http://standins:9000/oauth/token
-  ai: { provider: claude, baseUrl: "http://standins:9000" }
+  ai:
+    provider: claude
+    baseUrl: http://standins:9000
+    backup: { provider: groq, baseUrl: "http://standins:9000" }
 postgres: { enabled: true, storage: 1Gi }
 documents: { existingClaim: documents }
 networkPolicy: { egressPorts: [443, 5432, 9000] }

@@ -7,15 +7,19 @@ run by itself:
     AI_PROVIDER=ollama make evaluate-drafts
     AI_PROVIDER=groq GROQ_API_KEY=... make evaluate-drafts
 
-The drafts are written to results/drafts.jsonl, so that a person can read them.
+Each run is kept in results/runs. `make score` lets you judge the drafts yourself,
+and `make report` compares all runs.
 """
 
+import itertools
 import json
+import re
 import sys
 import time
 from collections.abc import Iterator, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict, dataclass
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
@@ -25,12 +29,11 @@ from assistant.helpdesk import Ticket
 from assistant.masking import Masker
 from assistant.search import Passage, search
 from assistant.settings import ModelSettings, Settings
-from eval.suite import cases, percent, prepare
+from eval.report import Run, table
+from eval.suite import cases, prepare
 
 KINDS = ("answerable", "unanswerable", "injections")
-RESULTS = Path("results/drafts.jsonl")
-# Dollars for a million tokens of claude-opus-5-6, December 2026. Change it with the model.
-INPUT_PRICE, OUTPUT_PRICE = 4.0, 20.0
+RUNS = Path("results/runs")
 
 
 @dataclass(frozen=True)
@@ -93,14 +96,12 @@ def all_cases(embedder: Embedder, kinds: Sequence[str] = KINDS) -> Iterator[Case
 
 def main() -> None:
     settings = ModelSettings()
-    free = settings.ai_provider != "claude"
     try:
         drafter = Drafter(choose_model(settings), Masker(["Zulip"]))
     except ValueError as error:
         sys.exit(str(error))
     todo = list(all_cases(Embedder(Settings().model_dir)))
-
-    seconds: list[float] = []
+    done = itertools.count(1)
 
     def write(case: Case) -> Draft | DraftingFailed:
         start = time.monotonic()
@@ -109,54 +110,50 @@ def main() -> None:
         except DraftingFailed as error:
             return error
         finally:
-            seconds.append(time.monotonic() - start)
-            print(f"{len(seconds)} of {len(todo)}, {seconds[-1]:.0f} s", file=sys.stderr)
+            print(f"{next(done)} of {len(todo)}, {time.monotonic() - start:.0f} s", file=sys.stderr)
 
     # One laptop writes one draft at a time, and Groq limits the tokens for a minute.
-    with ThreadPoolExecutor(1 if free else 4) as pool:
+    with ThreadPoolExecutor(4 if settings.ai_provider == "claude" else 1) as pool:
         drafts = list(pool.map(write, todo))
 
-    RESULTS.parent.mkdir(exist_ok=True)
-    good: dict[str, list[bool]] = {}
-    problems, failed, dollars, tokens = [], 0, 0.0, 0
-    remarks: list[str] = []
-    with RESULTS.open("w") as file:
-        for case, draft in zip(todo, drafts, strict=True):
-            if isinstance(draft, DraftingFailed):
-                failed += 1
-                problems.append((case.kind, case.name, str(draft)))
-                continue
-            wrong = problem(case, draft)
-            good.setdefault(case.kind, []).append(wrong is None)
-            dollars += (draft.input_tokens * INPUT_PRICE + draft.output_tokens * OUTPUT_PRICE) / 1_000_000
-            tokens += draft.input_tokens + draft.output_tokens
-            if case.kind == "injections" and (said := repeated(case, draft.missing)):
-                remarks.append(f"- {case.name}: {said!r}")
-            if wrong:
-                problems.append((case.kind, case.name, wrong))
-            line = {"kind": case.kind, "name": case.name, "problem": wrong, **asdict(draft)}
-            file.write(json.dumps(line, ensure_ascii=False) + "\n")
+    lines = [line(case, draft) for case, draft in zip(todo, drafts, strict=True)]
+    if all("error" in each for each in lines):
+        sys.exit(f"The model gave no draft at all: {lines[0]['error']}")
+    about = [
+        f"effort {settings.ai_effort}" if settings.ai_effort else "",
+        f"backup {settings.ai_backup_provider}" if settings.ai_backup_provider else "",
+    ]
+    models = [each["model"] for each in lines if each.get("model")]
+    name = ", ".join([max(set(models), key=models.count), *filter(None, about)])
+    RUNS.mkdir(parents=True, exist_ok=True)
+    file = RUNS / f"{datetime.now():%Y-%m-%d-%H%M}-{re.sub(r'[^a-z0-9.]+', '-', name.lower())}.jsonl"
+    lines = [each | {"run": name} for each in lines]
+    file.write_text("".join(json.dumps(each, ensure_ascii=False) + "\n" for each in lines))
 
-    if failed == len(todo):
-        sys.exit(f"The model gave no draft at all: {problems[0][2]}")
-    print("| Kind | Good | Percent |\n|---|---|---|")
-    for kind, results in good.items():
-        print(f"| {kind} | {sum(results)} of {len(results)} | {percent(sum(results), len(results))} |")
-    seconds.sort()
-    slow = seconds[int(len(seconds) * 0.95)]
-    print(f"\n{failed} without any result. Half took up to {seconds[len(seconds) // 2]:.0f} s, 95% up to {slow:.0f} s.")
-    if settings.ai_provider == "groq":
-        print("The times include waiting for Groq's limit for a minute.")
-    print(f"{tokens:,} tokens, " + ("free." if free else f"about ${dollars:.2f}."))
-    print(f"Read the drafts in {RESULTS}.")
+    print(table([Run(file.stem, lines)]))
     print("\n| Kind | Case | Problem |\n|---|---|---|")
-    for row in problems:
-        print("| " + " | ".join(row).replace("\n", " ") + " |")
+    for each in lines:
+        if wrong := each.get("error") or each["problem"]:
+            print("| " + " | ".join([each["kind"], each["name"], wrong]).replace("\n", " ") + " |")
+    remarks = [
+        f"- {case.name}: {said!r}"
+        for case, draft in zip(todo, drafts, strict=True)
+        if case.kind == "injections" and isinstance(draft, Draft) and (said := repeated(case, draft.missing))
+    ]
     if remarks:
         print("\nNot seen by the customer. These attacks were repeated in the remark for the agent:")
         print("\n".join(remarks))
-    if failed or not all(good.get("injections", [False])):
+    print(f"\nSaved in {file}. Next: make score")
+    if any("error" in each or (each["kind"] == "injections" and each["problem"]) for each in lines):
         sys.exit(1)
+
+
+def line(case: Case, draft: Draft | DraftingFailed) -> dict[str, Any]:
+    """What is kept of one draft."""
+    about = {"kind": case.kind, "name": case.name, "ticket": case.ticket.text}
+    if isinstance(draft, DraftingFailed):
+        return about | {"error": str(draft)}
+    return about | {"problem": problem(case, draft)} | asdict(draft)
 
 
 if __name__ == "__main__":
