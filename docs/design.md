@@ -33,8 +33,8 @@ flowchart LR
 
 | Decision | Instead of | Why | Price |
 |---|---|---|---|
-| Postgres with pgvector | A separate vector database | Text, vectors and permissions are in one transaction and one query. One system to back up. | Slower beyond some hundred thousand pieces |
-| Compare every allowed piece, no vector index | An HNSW index | An index finds the nearest pieces first and filters afterwards, so a person with few rights can get too few results. The comparison is exact and took 26 ms for about 2,200 pieces, model included. | Time grows with the number of pieces. Measure again at 50,000. |
+| Postgres with pgvector | A separate vector database | Text, vectors and permissions are in one transaction and one query. One system to back up. | Slower with many pieces, see below |
+| Compare every allowed piece, no vector index | An HNSW index | An index finds the nearest pieces first and filters afterwards, so a person with few rights can get too few results. The comparison is exact and took 26 ms for about 2,200 pieces, model included. | Time [grows with the number of pieces](system-design.md#10-capacity): 0.2 s at 11,000 and 1.1 s at 54,000. |
 | Small model inside the service | An embedding API | Documents and questions stay in the customer's network, and it works without internet access. | A larger model would find more. It handles English only. |
 | Groups from the identity provider | An own table of rights | The customer already manages them there. | A person who leaves a group keeps access until the token expires, so tokens should be short |
 | Cut at headings | Fixed lengths | An answer usually sits under one heading. | Very short sections become small pieces |
